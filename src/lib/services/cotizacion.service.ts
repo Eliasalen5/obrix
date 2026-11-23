@@ -66,6 +66,23 @@ function leerSnapshot(raw: string | null): ResultadoSnapshot | null {
   }
 }
 
+/**
+ * Un comercio solo puede recibir pedidos si formó parte del ranking guardado
+ * al comparar la cotización. Sin snapshot válido no hay forma de verificar la
+ * elegibilidad, así que se rechaza.
+ */
+export function comercioElegibleEnCotizacion(
+  resultadoJson: string | null,
+  comercioId: string,
+): boolean {
+  const snapshot = leerSnapshot(resultadoJson);
+  return Boolean(
+    snapshot?.comparacion.comercios.some(
+      (comercio) => comercio.comercioId === comercioId,
+    ),
+  );
+}
+
 function aMaterialCotizado(
   fila: FilaCotizacion["materiales"][number],
   resultado: MatchResult | undefined,

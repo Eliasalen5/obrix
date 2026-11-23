@@ -15,7 +15,7 @@ vi.mock("@/lib/prisma", () => ({
     pedido: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
+      findFirstOrThrow: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -25,7 +25,11 @@ vi.mock("@/lib/prisma", () => ({
 type DbMock = {
   comercio: Record<"findUnique", Mock>;
   pedido: Record<
-    "findMany" | "findFirst" | "findUniqueOrThrow" | "update" | "updateMany",
+    | "findMany"
+    | "findFirst"
+    | "findFirstOrThrow"
+    | "update"
+    | "updateMany",
     Mock
   >;
 };
@@ -148,7 +152,10 @@ describe("comercio — pedidos: cambio de estado", () => {
     conComercio();
     db.pedido.findFirst.mockResolvedValue({ id: "ped1", estado: "PENDIENTE" });
     db.pedido.updateMany.mockResolvedValue({ count: 1 });
-    db.pedido.findUniqueOrThrow.mockResolvedValue({ id: "ped1", estado: "CONFIRMADO" });
+    db.pedido.findFirstOrThrow.mockResolvedValue({
+      id: "ped1",
+      estado: "CONFIRMADO",
+    });
     const res = await pedidoById.PATCH(
       jsonReq(BASE, "PATCH", { estado: "CONFIRMADO" }),
       ctx("ped1"),
@@ -158,6 +165,11 @@ describe("comercio — pedidos: cambio de estado", () => {
       expect.objectContaining({
         where: expect.objectContaining({ id: "ped1", estado: "PENDIENTE" }),
         data: { estado: "CONFIRMADO" },
+      }),
+    );
+    expect(db.pedido.findFirstOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "ped1", comercioId: "com1" },
       }),
     );
   });

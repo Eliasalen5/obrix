@@ -18,7 +18,7 @@ vi.mock("@/lib/prisma", () => ({
       create: vi.fn(),
       findMany: vi.fn(),
       findFirst: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
+      findFirstOrThrow: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -30,7 +30,12 @@ type DbMock = {
   comercio: Record<"findFirst", Mock>;
   oferta: Record<"findMany", Mock>;
   pedido: Record<
-    "create" | "findMany" | "findFirst" | "findUniqueOrThrow" | "update" | "updateMany",
+    | "create"
+    | "findMany"
+    | "findFirst"
+    | "findFirstOrThrow"
+    | "update"
+    | "updateMany",
     Mock
   >;
 };
@@ -38,12 +43,39 @@ type DbMock = {
 const sessionMock = resolveIdentity as unknown as Mock;
 const db = prisma as unknown as DbMock;
 
+const SNAPSHOT = {
+  version: 1,
+  comparacion: {
+    itemsTotales: 2,
+    rankingPor: "cobertura_precio",
+    comercios: [
+      {
+        comercioId: "com1",
+        nombre: "Ferretería A",
+        direccion: "Calle 1",
+        telefono: "111",
+        itemsCubiertos: 2,
+        itemsTotales: 2,
+        cubreTodo: true,
+        total: 1200,
+        esTotalCompleto: true,
+        faltantes: [],
+        detalle: [],
+      },
+    ],
+    items: [],
+    sinMatch: [],
+    advertencias: [],
+  },
+  matches: [],
+};
+
 const COTIZACION = {
   id: "cot1",
   prompt: "parrilla",
   estado: "COMPARADA",
   clienteId: "u1",
-  resultadoJson: null,
+  resultadoJson: JSON.stringify(SNAPSHOT),
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
   materiales: [
     {
@@ -230,6 +262,33 @@ describe("pedidos (cliente) — creación desde cotización", () => {
     expect(db.pedido.create).not.toHaveBeenCalled();
   });
 
+  it("comercio fuera del ranking de la cotización → 400", async () => {
+    conCliente();
+    const res = await pedidos.POST(
+      jsonReq(BASE, "POST", { ...CUERPO, comercioId: "com-ajeno" }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: "El comercio no pertenece a la cotización",
+    });
+    expect(db.comercio.findFirst).not.toHaveBeenCalled();
+    expect(db.pedido.create).not.toHaveBeenCalled();
+  });
+
+  it("cotización sin snapshot válido → 400", async () => {
+    conCliente();
+    db.cotizacion.findFirst.mockResolvedValue({
+      ...COTIZACION,
+      resultadoJson: null,
+    });
+    const res = await pedidos.POST(jsonReq(BASE, "POST", CUERPO));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: "El comercio no pertenece a la cotización",
+    });
+    expect(db.pedido.create).not.toHaveBeenCalled();
+  });
+
   it("comercio que no cubre ningún material → 400", async () => {
     conCliente();
     db.oferta.findMany.mockResolvedValue([]);
@@ -273,7 +332,10 @@ describe("pedidos (cliente) — cancelación", () => {
     conCliente();
     db.pedido.findFirst.mockResolvedValue({ id: "ped1", estado: "PENDIENTE" });
     db.pedido.updateMany.mockResolvedValue({ count: 1 });
-    db.pedido.findUniqueOrThrow.mockResolvedValue({ id: "ped1", estado: "CANCELADO" });
+    db.pedido.findFirstOrThrow.mockResolvedValue({
+      id: "ped1",
+      estado: "CANCELADO",
+    });
     const res = await pedidoById.PATCH(
       jsonReq(BASE, "PATCH", { estado: "CANCELADO" }),
       ctx("ped1"),
@@ -283,6 +345,11 @@ describe("pedidos (cliente) — cancelación", () => {
       expect.objectContaining({
         where: expect.objectContaining({ id: "ped1", estado: "PENDIENTE" }),
         data: { estado: "CANCELADO" },
+      }),
+    );
+    expect(db.pedido.findFirstOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "ped1", clienteId: "u1" },
       }),
     );
   });

@@ -18,6 +18,7 @@ type FormFieldProps = {
   maxLength?: number;
   spellCheck?: boolean;
   options?: string[];
+  disabled?: boolean;
 };
 
 export default function FormField({
@@ -36,6 +37,7 @@ export default function FormField({
   maxLength,
   spellCheck,
   options,
+  disabled = false,
 }: FormFieldProps) {
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -58,6 +60,7 @@ export default function FormField({
         name={id}
         type={type}
         required={required}
+        disabled={disabled}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete={autoComplete}
@@ -73,7 +76,7 @@ export default function FormField({
           error
             ? "border-red-500 dark:border-red-500"
             : "border-zinc-300 dark:border-zinc-700"
-        }`}
+        } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
       />
       {listId && (
         <datalist id={listId}>

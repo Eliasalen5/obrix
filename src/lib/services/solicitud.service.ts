@@ -149,16 +149,6 @@ export const solicitudService = {
     });
   },
 
-  get(id: string) {
-    return prisma.solicitudProducto.findUnique({
-      where: { id },
-      include: {
-        comercio: { select: { id: true, nombre: true, direccion: true } },
-        producto: { select: { id: true, sku: true, nombre: true, unidad: true } },
-      },
-    });
-  },
-
   /**
    * Aprueba una solicitud dentro de una transacción:
    * - modo "nuevo": re-chequea duplicados, crea el producto maestro y la oferta

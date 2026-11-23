@@ -39,6 +39,9 @@ function coordenada(min: number, max: number, mensaje: string) {
 const latitudSchema = coordenada(-90, 90, "Latitud inválida");
 const longitudSchema = coordenada(-180, 180, "Longitud inválida");
 
+const latitudArgentinaSchema = coordenada(-55, -21, "Latitud fuera de Argentina");
+const longitudArgentinaSchema = coordenada(-74, -53, "Longitud fuera de Argentina");
+
 export const registroClienteSchema = z
   .object({
     email: emailSchema,
@@ -57,6 +60,25 @@ export const registroClienteSchema = z
     message: "Las contraseñas no coinciden",
     path: ["confirmPassword"],
   });
+
+export const direccionComercioSchema = z.object({
+  direccion: z.string().trim().min(5, "Dirección requerida (mínimo 5 caracteres)").max(200),
+  provincia: z.string().trim().min(2, "Provincia requerida").max(80),
+  localidad: z.string().trim().min(2, "Localidad requerida").max(80),
+  lat: latitudArgentinaSchema,
+  lng: longitudArgentinaSchema,
+  placeId: z.string().trim().optional(),
+  direccionConfirmada: z.boolean().default(false),
+});
+
+export type DireccionComercioInput = z.infer<typeof direccionComercioSchema>;
+
+export const categoriaComercioSchema = z.object({
+  categoriaId: z.string().trim().min(1, "Categoría requerida"),
+  subcategoriaId: z.string().trim().optional(),
+});
+
+export type CategoriaComercioInput = z.infer<typeof categoriaComercioSchema>;
 
 const solicitudAltaComercioBase = z.object({
   // Datos del titular
@@ -86,18 +108,14 @@ const solicitudAltaComercioBase = z.object({
     .regex(/^(\d{2}-\d{8}-\d{1}|\d{11})$/, "CUIT inválido (formato 00-00000000-0 o 00000000000)")
     .optional()
     .or(z.literal("")),
-  direccion: z.string().trim().min(5, "Dirección requerida"),
-  provincia: z.string().trim().max(80, "Máximo 80 caracteres").optional().or(z.literal("")),
-  localidad: z.string().trim().max(80, "Máximo 80 caracteres").optional().or(z.literal("")),
-  lat: latitudSchema,
-  lng: longitudSchema,
+  direccion: direccionComercioSchema,
   telefonoComercial: z
     .string()
     .trim()
     .min(6, "Teléfono comercial requerido")
     .max(40, "Máximo 40 caracteres"),
-  rubro: z.string().trim().max(80, "Máximo 80 caracteres").optional().or(z.literal("")),
-  categorias: z.array(z.string().trim().min(1)).max(20).optional().default([]),
+  telefonoComercialEsTitular: z.boolean().default(false),
+  categorias: z.array(categoriaComercioSchema).min(1, "Seleccioná al menos una categoría").max(5),
 });
 
 export const solicitudAltaComercioSchema = solicitudAltaComercioBase.refine(

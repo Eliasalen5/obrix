@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ROLES } from "@/lib/auth/constants";
 import { comisionPctDePlan } from "@/lib/planes";
 import { type CrearPedidoInput, type EstadoPedido } from "@/lib/validators/pedido";
+import { comercioElegibleEnCotizacion } from "./cotizacion.service";
 import { puedeTransicionar, redondear2 } from "./pedido-estado";
 
 const detallePedido = {
@@ -48,7 +49,14 @@ export type PedidoDetalle = {
 
 export type CrearPedidoResult =
   | { ok: true; pedido: PedidoDetalle }
-  | { ok: false; motivo: "NO_COTIZACION" | "NO_COMERCIO" | "SIN_ITEMS" };
+  | {
+      ok: false;
+      motivo:
+        | "NO_COTIZACION"
+        | "COMERCIO_NO_ELEGIBLE"
+        | "NO_COMERCIO"
+        | "SIN_ITEMS";
+    };
 
 export type CambiarEstadoResult =
   | { ok: true; pedido: PedidoDetalle }
@@ -64,6 +72,15 @@ export const pedidoService = {
       include: { materiales: true },
     });
     if (!cotizacion) return { ok: false, motivo: "NO_COTIZACION" };
+
+    if (
+      !comercioElegibleEnCotizacion(
+        cotizacion.resultadoJson,
+        input.comercioId,
+      )
+    ) {
+      return { ok: false, motivo: "COMERCIO_NO_ELEGIBLE" };
+    }
 
     let comercio: { id: string; plan: string } | null = null;
     try {
@@ -200,8 +217,8 @@ export const pedidoService = {
     });
     if (resultado.count === 0) return { ok: false, motivo: "TRANSICION" };
 
-    const actualizado = await prisma.pedido.findUniqueOrThrow({
-      where: { id },
+    const actualizado = await prisma.pedido.findFirstOrThrow({
+      where: { id, comercioId },
       include: detallePedido,
     });
     return { ok: true, pedido: actualizado as PedidoDetalle };
@@ -228,8 +245,8 @@ export const pedidoService = {
     });
     if (resultado.count === 0) return { ok: false, motivo: "TRANSICION" };
 
-    const actualizado = await prisma.pedido.findUniqueOrThrow({
-      where: { id },
+    const actualizado = await prisma.pedido.findFirstOrThrow({
+      where: { id, clienteId },
       include: detallePedido,
     });
     return { ok: true, pedido: actualizado as PedidoDetalle };

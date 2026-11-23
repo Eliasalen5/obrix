@@ -392,8 +392,14 @@ vi.mock("@/lib/prisma", () => ({
         }
         return { count };
       }),
-      findUniqueOrThrow: vi.fn(async ({ where, include }: any) => {
-        const ped = store.pedidos.find((p) => p.id === where.id);
+      findFirstOrThrow: vi.fn(async ({ where, include }: any) => {
+        const w = where || {};
+        const ped = store.pedidos.find((p) => {
+          if (w.id && p.id !== w.id) return false;
+          if (w.clienteId && p.clienteId !== w.clienteId) return false;
+          if (w.comercioId && p.comercioId !== w.comercioId) return false;
+          return true;
+        });
         if (!ped) throw new Error("P2025");
         if (include?.comercio || include?.items?.include?.producto) {
           const c = store.comercios.find((cc) => cc.id === ped.comercioId);

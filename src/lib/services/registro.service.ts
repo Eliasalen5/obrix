@@ -4,12 +4,35 @@ import type {
   ActualizacionSolicitudAltaComercioInput,
   RegistroClienteInput,
   SolicitudAltaComercioInput,
+  DireccionComercioInput,
 } from "@/lib/validators/auth";
+import { esUbicacionArgentina } from "@/lib/services/geocoding.service";
 
 export class RegistroError extends Error {
-  constructor(public motivo: "EMAIL_EXISTENTE" | "SOLICITUD_EXISTENTE") {
+  constructor(public motivo: "EMAIL_EXISTENTE" | "SOLICITUD_EXISTENTE" | "UBICACION_INVALIDA") {
     super(motivo);
   }
+}
+
+function extraerDireccion(input: SolicitudAltaComercioInput | ActualizacionSolicitudAltaComercioInput): {
+  direccion: string;
+  provincia: string;
+  localidad: string;
+  lat: number;
+  lng: number;
+} {
+  const dir = input.direccion as DireccionComercioInput;
+  return {
+    direccion: dir.direccion,
+    provincia: dir.provincia,
+    localidad: dir.localidad,
+    lat: dir.lat,
+    lng: dir.lng,
+  };
+}
+
+function validarUbicacionArgentina(lat: number, lng: number): boolean {
+  return esUbicacionArgentina(lat, lng);
 }
 
 export const registroService = {
@@ -44,6 +67,11 @@ export const registroService = {
     });
     if (existente) throw new RegistroError("EMAIL_EXISTENTE");
 
+    const { lat, lng } = extraerDireccion(input);
+    if (!validarUbicacionArgentina(lat, lng)) {
+      throw new RegistroError("UBICACION_INVALIDA");
+    }
+
     const passwordHash = await hashPassword(input.password);
 
     const result = await prisma.$transaction(async (tx) => {
@@ -57,20 +85,22 @@ export const registroService = {
         select: { id: true, email: true, nombre: true, rol: true },
       });
 
+      const { direccion, provincia, localidad } = extraerDireccion(input);
+
       const solicitud = await tx.solicitudAltaComercio.create({
         data: {
           solicitanteId: usuario.id,
           nombreFantasia: input.nombreFantasia,
           razonSocial: input.razonSocial ?? "",
           cuit: input.cuit ?? "",
-          direccion: input.direccion,
-          provincia: input.provincia ?? "",
-          localidad: input.localidad ?? "",
-          lat: input.lat,
-          lng: input.lng,
+          direccion,
+          provincia,
+          localidad,
+          lat,
+          lng,
           telefonoComercial: input.telefonoComercial,
           telefonoTitular: input.telefonoTitular,
-          rubro: input.rubro ?? "",
+          rubro: "",
           categorias: input.categorias ?? [],
           estado: "PENDIENTE",
         },
@@ -191,11 +221,18 @@ export const registroService = {
       return { ok: false as const, motivo: "NO_RECHAZADA" as const };
     }
 
+    const { lat, lng } = extraerDireccion(input);
+    if (!validarUbicacionArgentina(lat, lng)) {
+      throw new RegistroError("UBICACION_INVALIDA");
+    }
+
     const actualizada = await prisma.$transaction(async (tx) => {
       await tx.usuario.update({
         where: { id: solicitanteId },
         data: { nombre: input.nombreTitular },
       });
+
+      const { direccion, provincia, localidad } = extraerDireccion(input);
 
       return tx.solicitudAltaComercio.update({
         where: { id: solicitud.id },
@@ -203,14 +240,14 @@ export const registroService = {
           nombreFantasia: input.nombreFantasia,
           razonSocial: input.razonSocial ?? "",
           cuit: input.cuit ?? "",
-          direccion: input.direccion,
-          provincia: input.provincia ?? "",
-          localidad: input.localidad ?? "",
-          lat: input.lat,
-          lng: input.lng,
+          direccion,
+          provincia,
+          localidad,
+          lat,
+          lng,
           telefonoComercial: input.telefonoComercial,
           telefonoTitular: input.telefonoTitular,
-          rubro: input.rubro ?? "",
+          rubro: "",
           categorias: input.categorias ?? [],
           estado: "PENDIENTE",
           motivoRechazo: "",

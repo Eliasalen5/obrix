@@ -12,6 +12,17 @@ const credenciales = {
   confirmPassword: "secreta123",
 };
 
+const direccionValida = {
+  direccion: "Av. Siempre Viva 123",
+  provincia: "Ciudad Autónoma de Buenos Aires",
+  localidad: "CABA",
+  lat: -34.6037,
+  lng: -58.3816,
+  direccionConfirmada: true,
+};
+
+const categoriaValida = [{ categoriaId: "cat1", subcategoriaId: "sub1" }];
+
 describe("schemas de auth — normalización de email", () => {
   it("loginSchema recorta y pasa el email a minúsculas", () => {
     const parsed = loginSchema.parse({
@@ -46,10 +57,10 @@ describe("schemas de auth — normalización de email", () => {
       nombreTitular: "Juan Pérez",
       telefonoTitular: "1123456789",
       nombreFantasia: "Ferretería Juan",
-      direccion: "Av. Siempre Viva 123",
-      lat: -34.6,
-      lng: -58.4,
+      direccion: direccionValida,
       telefonoComercial: "1123456789",
+      telefonoComercialEsTitular: false,
+      categorias: categoriaValida,
     });
     expect(parsed.email).toBe("juan@mail.com");
   });
@@ -62,35 +73,65 @@ describe("schemas de auth — normalización de email", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("solicitudAltaComercioSchema rechaza coordenadas vacías", () => {
+  it("solicitudAltaComercioSchema rechaza dirección vacía", () => {
     const parsed = solicitudAltaComercioSchema.safeParse({
       ...credenciales,
       email: "juan@mail.com",
       nombreTitular: "Juan Pérez",
       telefonoTitular: "1123456789",
       nombreFantasia: "Ferretería Juan",
-      direccion: "Av. Siempre Viva 123",
-      lat: "",
-      lng: "",
+      direccion: { ...direccionValida, direccion: "" },
       telefonoComercial: "1123456789",
+      telefonoComercialEsTitular: false,
+      categorias: categoriaValida,
     });
     expect(parsed.success).toBe(false);
   });
 
-  it("solicitudAltaComercioSchema acepta coordenadas numéricas como texto", () => {
+  it("solicitudAltaComercioSchema rechaza coordenadas fuera de Argentina", () => {
+    const parsed = solicitudAltaComercioSchema.safeParse({
+      ...credenciales,
+      email: "juan@mail.com",
+      nombreTitular: "Juan Pérez",
+      telefonoTitular: "1123456789",
+      nombreFantasia: "Ferretería Juan",
+      direccion: { ...direccionValida, lat: 40.7128, lng: -74.0060 },
+      telefonoComercial: "1123456789",
+      telefonoComercialEsTitular: false,
+      categorias: categoriaValida,
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("solicitudAltaComercioSchema acepta coordenadas válidas de Argentina", () => {
     const parsed = solicitudAltaComercioSchema.parse({
       ...credenciales,
       email: "juan@mail.com",
       nombreTitular: "Juan Pérez",
       telefonoTitular: "1123456789",
       nombreFantasia: "Ferretería Juan",
-      direccion: "Av. Siempre Viva 123",
-      lat: "-34.6037",
-      lng: "-58.3816",
+      direccion: direccionValida,
       telefonoComercial: "1123456789",
+      telefonoComercialEsTitular: false,
+      categorias: categoriaValida,
     });
-    expect(parsed.lat).toBe(-34.6037);
-    expect(parsed.lng).toBe(-58.3816);
+    expect(parsed.direccion.lat).toBe(-34.6037);
+    expect(parsed.direccion.lng).toBe(-58.3816);
+  });
+
+  it("solicitudAltaComercioSchema rechaza sin categorías", () => {
+    const parsed = solicitudAltaComercioSchema.safeParse({
+      ...credenciales,
+      email: "juan@mail.com",
+      nombreTitular: "Juan Pérez",
+      telefonoTitular: "1123456789",
+      nombreFantasia: "Ferretería Juan",
+      direccion: direccionValida,
+      telefonoComercial: "1123456789",
+      telefonoComercialEsTitular: false,
+      categorias: [],
+    });
+    expect(parsed.success).toBe(false);
   });
 });
 

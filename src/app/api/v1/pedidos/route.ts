@@ -32,6 +32,8 @@ export async function POST(request: NextRequest) {
       switch (result.motivo) {
         case "NO_COTIZACION":
           return jsonError(404, "Cotización no encontrada");
+        case "COMERCIO_NO_ELEGIBLE":
+          return jsonError(400, "El comercio no pertenece a la cotización");
         case "NO_COMERCIO":
           return jsonError(400, "El comercio no existe o está inactivo");
         case "SIN_ITEMS":

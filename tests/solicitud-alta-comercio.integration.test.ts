@@ -44,10 +44,13 @@ const SOLICITUD = {
   estado: "PENDIENTE",
   nombreFantasia: "Ferretería Centro",
   direccion: "Av. Siempre Viva 123",
+  provincia: "Ciudad Autónoma de Buenos Aires",
+  localidad: "CABA",
   lat: -34.6037,
   lng: -58.3816,
   telefonoComercial: "1123456789",
   telefonoTitular: "1198765432",
+  categorias: [{ categoriaId: "cat1", subcategoriaId: "sub1" }],
   solicitante: {
     id: "u1",
     email: "comercio@mail.com",
@@ -61,14 +64,18 @@ const ACTUALIZACION = {
   nombreFantasia: "Ferretería Actualizada",
   razonSocial: "Ferretería SA",
   cuit: "30-12345678-9",
-  direccion: "Av. Corrientes 500",
-  provincia: "Buenos Aires",
-  localidad: "La Plata",
-  lat: -34.9214,
-  lng: -57.9544,
+  direccion: {
+    direccion: "Av. Corrientes 500",
+    provincia: "Buenos Aires",
+    localidad: "La Plata",
+    lat: -34.9214,
+    lng: -57.9544,
+    placeId: "place123",
+    direccionConfirmada: true,
+  },
   telefonoComercial: "2214567890",
-  rubro: "Ferretería",
-  categorias: [],
+  telefonoComercialEsTitular: false,
+  categorias: [{ categoriaId: "cat2", subcategoriaId: "sub2" }],
 };
 
 function withRole(role: Role, userId = "u1") {
@@ -248,10 +255,19 @@ describe("titular — corregir y reenviar una solicitud rechazada", () => {
     expect(res.status).toBe(403);
   });
 
-  it("rechaza una actualización inválida", async () => {
+  it("rechaza una actualización inválida (dirección vacía)", async () => {
     withRole(ROLES.CLIENTE);
     const res = await solicitudComercio.PUT(
-      jsonReq(url, { ...ACTUALIZACION, direccion: "" }),
+      jsonReq(url, { ...ACTUALIZACION, direccion: { ...ACTUALIZACION.direccion, direccion: "" } }),
+    );
+    expect(res.status).toBe(400);
+    expect(db.solicitudAltaComercio.update).not.toHaveBeenCalled();
+  });
+
+  it("rechaza una actualización con coordenadas fuera de Argentina", async () => {
+    withRole(ROLES.CLIENTE);
+    const res = await solicitudComercio.PUT(
+      jsonReq(url, { ...ACTUALIZACION, direccion: { ...ACTUALIZACION.direccion, lat: 40.7128, lng: -74.0060 } }),
     );
     expect(res.status).toBe(400);
     expect(db.solicitudAltaComercio.update).not.toHaveBeenCalled();

@@ -34,6 +34,14 @@ export default async function EditarSolicitudComercioPage() {
     redirect("/comercio/solicitud");
   }
 
+  const categorias = Array.isArray(solicitud.categorias)
+    ? solicitud.categorias
+        .filter((c): c is { categoriaId: string; subcategoriaId?: string } =>
+          typeof c === "object" && c !== null && "categoriaId" in c
+        )
+        .map((c) => ({ categoriaId: c.categoriaId, subcategoriaId: c.subcategoriaId }))
+    : [];
+
   return (
     <SolicitudComercioForm
       reintento
@@ -44,18 +52,17 @@ export default async function EditarSolicitudComercioPage() {
         nombreFantasia: solicitud.nombreFantasia,
         razonSocial: solicitud.razonSocial,
         cuit: solicitud.cuit,
-        direccion: solicitud.direccion,
-        provincia: solicitud.provincia,
-        localidad: solicitud.localidad,
-        lat: solicitud.lat,
-        lng: solicitud.lng,
+        direccion: {
+          direccion: solicitud.direccion,
+          provincia: solicitud.provincia,
+          localidad: solicitud.localidad,
+          lat: solicitud.lat,
+          lng: solicitud.lng,
+          direccionConfirmada: true,
+        },
         telefonoComercial: solicitud.telefonoComercial,
-        rubro: solicitud.rubro,
-        categorias: Array.isArray(solicitud.categorias)
-          ? solicitud.categorias.filter(
-              (categoria): categoria is string => typeof categoria === "string",
-            )
-          : [],
+        telefonoComercialEsTitular: false,
+        categorias,
       }}
     />
   );

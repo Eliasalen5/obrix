@@ -13,15 +13,6 @@ export async function requireAdmin() {
   return session;
 }
 
-export async function requireComercio() {
-  const session = await getServerSession(authOptions);
-  const role = sessionRole(session);
-  if (!session || role !== ROLES.COMERCIO) {
-    redirect("/api/auth/signin");
-  }
-  return session;
-}
-
 export async function requireClienteOrAuth() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/api/auth/signin");
