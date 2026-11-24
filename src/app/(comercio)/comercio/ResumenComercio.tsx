@@ -18,12 +18,7 @@ import {
   SkeletonRows,
   type BadgeTone,
 } from "@/components/ui";
-
-const money = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
+import { formatARS } from "@/lib/utils/format";
 
 const fecha = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -91,7 +86,7 @@ export default function ResumenComercio() {
         />
         <KpiCard
           label="Ventas registradas"
-          value={money.format(resumen?.ventas.total ?? 0)}
+          value={formatARS(resumen?.ventas.total ?? 0)}
           hint="Excluye pedidos cancelados"
           loading={cargando}
         />
@@ -100,13 +95,13 @@ export default function ResumenComercio() {
       <div className="grid gap-4 sm:grid-cols-2">
         <KpiCard
           label="Ventas del mes"
-          value={money.format(resumen?.ventas.mes ?? 0)}
+          value={formatARS(resumen?.ventas.mes ?? 0)}
           hint="Mes en curso"
           loading={cargando}
         />
         <KpiCard
           label="Ticket promedio"
-          value={money.format(resumen?.ventas.ticketPromedio ?? 0)}
+          value={formatARS(resumen?.ventas.ticketPromedio ?? 0)}
           hint="Sobre pedidos no cancelados"
           loading={cargando}
         />
@@ -155,7 +150,7 @@ export default function ResumenComercio() {
                       {pedido.estado as EstadoPedido}
                     </Badge>
                     <span className="text-sm font-semibold">
-                      {money.format(pedido.total)}
+                      {formatARS(pedido.total)}
                     </span>
                   </div>
                 </li>

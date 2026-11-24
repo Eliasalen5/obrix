@@ -10,6 +10,7 @@ import {
   type CotizacionResponse,
 } from "@/lib/api/cotizacionClient";
 import { pedidoApi, type Pedido } from "@/lib/api/pedidoClient";
+import { formatARS } from "@/lib/utils/format";
 
 type Paso = "describir" | "materiales" | "ranking";
 type Mensaje = { tipo: "ok" | "error"; texto: string };
@@ -17,12 +18,6 @@ type MaterialEdit = { nombre: string; cantidad: string; unidad: string };
 
 const inputCls =
   "rounded border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
-
-const money = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
 
 export default function ProyectoWizard() {
   const [paso, setPaso] = useState<Paso>("describir");
@@ -330,7 +325,7 @@ export default function ProyectoWizard() {
         <section className="space-y-4">
           {pedido && (
             <div className="rounded-lg border border-green-500/40 bg-green-500/5 p-3 text-sm">
-              Pedido creado por {money.format(pedido.total)} en {pedido.comercio.nombre}.{" "}
+              Pedido creado por {formatARS(pedido.total)} en {pedido.comercio.nombre}.{" "}
               <Link href="/cliente/pedidos" className="text-blue-600 underline">
                 Ver mis pedidos
               </Link>
@@ -367,7 +362,7 @@ export default function ProyectoWizard() {
                       </p>
                     </div>
                     <div className="text-right text-sm">
-                      <p className="font-semibold">{money.format(c.total)}</p>
+                      <p className="font-semibold">{formatARS(c.total)}</p>
                       <p className="text-xs text-zinc-500">
                         {c.itemsCubiertos} de {c.itemsTotales} materiales
                       </p>

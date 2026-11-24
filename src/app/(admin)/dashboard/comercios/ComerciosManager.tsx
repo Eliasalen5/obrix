@@ -21,12 +21,7 @@ import {
   Textarea,
   type BadgeTone,
 } from "@/components/ui";
-
-const money = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
+import { formatARS } from "@/lib/utils/format";
 
 const fecha = new Intl.DateTimeFormat("es-AR", { dateStyle: "short" });
 
@@ -257,7 +252,7 @@ export default function ComerciosManager() {
               <span className="font-medium">
                 {planDetalle.precioMensual === 0
                   ? "Gratis"
-                  : money.format(planDetalle.precioMensual)}
+                  : formatARS(planDetalle.precioMensual)}
               </span>
             </div>
             <div className="mt-1 flex justify-between">

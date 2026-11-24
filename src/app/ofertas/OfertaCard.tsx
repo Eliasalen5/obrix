@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { guardarProyectoPendiente } from "@/lib/proyecto/pendiente";
+import { formatARS } from "@/lib/utils/format";
 
 type OfertaCardProps = {
   productoNombre: string;
   marca: string;
   presentacion: string;
   unidad: string;
-  precioFormateado: string;
+  precio: number;
   categoria: string;
   comercioNombre: string;
   comercioDireccion: string;
@@ -19,12 +20,13 @@ export default function OfertaCard({
   marca,
   presentacion,
   unidad,
-  precioFormateado,
+  precio,
   categoria,
   comercioNombre,
   comercioDireccion,
 }: OfertaCardProps) {
   const detalle = [marca, presentacion, unidad].filter(Boolean).join(" · ");
+  const precioFormateado = formatARS(precio);
 
   return (
     <article className="flex flex-col rounded-2xl border border-neutral-200 bg-obrix-white p-5 transition-all hover:border-obrix-orange hover:shadow-lg">

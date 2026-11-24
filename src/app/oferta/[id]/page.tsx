@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { disponibilidadTexto, money } from "@/lib/ofertas/presentacion";
+import { disponibilidadTexto } from "@/lib/ofertas/presentacion";
+import { formatARS } from "@/lib/utils/format";
 import { obtenerOfertaPublica } from "@/lib/services/oferta.service";
 import CotizarOfertaButton from "./CotizarOfertaButton";
 
@@ -67,7 +68,7 @@ export default async function OfertaPage({ params }: Props) {
 
           <div className="mt-6 flex flex-wrap items-end gap-4 border-t border-neutral-200 pt-6">
             <p className="text-3xl font-bold text-obrix-black">
-              {money.format(oferta.precio)}
+              {formatARS(oferta.precio)}
             </p>
             <p className="pb-1 text-sm text-neutral-600">
               Disponibilidad: {disponibilidadTexto(oferta.stock)}

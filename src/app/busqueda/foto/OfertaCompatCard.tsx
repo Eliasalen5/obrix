@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { disponibilidadTexto, money } from "@/lib/ofertas/presentacion";
+import { disponibilidadTexto } from "@/lib/ofertas/presentacion";
+import { formatARS } from "@/lib/utils/format";
 import type { OfertaCompatible } from "@/lib/validators/vision";
 
 const ETIQUETA_NIVEL: Record<OfertaCompatible["nivel"], string> = {
@@ -67,7 +68,7 @@ export default function OfertaCompatCard({
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <p className="text-2xl font-bold text-obrix-black">
-          {money.format(oferta.precio)}
+          {formatARS(oferta.precio)}
         </p>
         <p className="text-right text-xs text-neutral-600">
           {disponibilidadTexto(oferta.stock)}

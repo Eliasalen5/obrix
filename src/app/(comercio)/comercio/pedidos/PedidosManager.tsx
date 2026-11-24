@@ -18,12 +18,7 @@ import {
   SkeletonRows,
   type BadgeTone,
 } from "@/components/ui";
-
-const money = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
+import { formatARS } from "@/lib/utils/format";
 
 const fecha = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -172,7 +167,7 @@ export default function PedidosManager() {
                     </td>
                     <td className={TD}>{p.items.length}</td>
                     <td className={`${TD} font-semibold`}>
-                      {money.format(p.total)}
+                      {formatARS(p.total)}
                     </td>
                     <td className={TD}>
                       <Badge tone={ESTADO_TONE[p.estado]} dot>
@@ -237,7 +232,7 @@ export default function PedidosManager() {
                 {detalle.estado}
               </Badge>
               <span className="text-lg font-semibold">
-                {money.format(detalle.total)}
+                {formatARS(detalle.total)}
               </span>
             </div>
 
@@ -255,11 +250,11 @@ export default function PedidosManager() {
                       <span className="font-medium">{it.producto.nombre}</span>
                       <span className="block text-xs text-neutral-500">
                         {it.cantidad} {it.producto.unidad} ·{" "}
-                        {money.format(it.precioUnitario)} c/u
+                        {formatARS(it.precioUnitario)} c/u
                       </span>
                     </span>
                     <span className="shrink-0 font-medium">
-                      {money.format(it.cantidad * it.precioUnitario)}
+                      {formatARS(it.cantidad * it.precioUnitario)}
                     </span>
                   </li>
                 ))}

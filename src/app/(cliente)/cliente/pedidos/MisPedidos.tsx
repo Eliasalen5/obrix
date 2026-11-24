@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { pedidoApi, type EstadoPedido, type Pedido } from "@/lib/api/pedidoClient";
-
-const money = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
+import { formatARS } from "@/lib/utils/format";
 
 const fecha = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -80,7 +75,7 @@ export default function MisPedidos() {
               >
                 {p.estado}
               </span>
-              <span className="font-semibold">{money.format(p.total)}</span>
+              <span className="font-semibold">{formatARS(p.total)}</span>
             </div>
           </div>
 
@@ -90,7 +85,7 @@ export default function MisPedidos() {
                 <span>
                   {it.cantidad} {it.producto.unidad} · {it.producto.nombre}
                 </span>
-                <span>{money.format(it.cantidad * it.precioUnitario)}</span>
+                <span>{formatARS(it.cantidad * it.precioUnitario)}</span>
               </li>
             ))}
           </ul>
