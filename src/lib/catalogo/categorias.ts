@@ -95,9 +95,9 @@ export const CATEGORIAS: CategoriaMenu[] = [
     ],
   },
   {
-    nombre: "Vidrierías",
-    slug: "vidrierias",
-    img: "/vidrierias.jpg",
+    nombre: "Aberturas y vidrierías",
+    slug: "aberturas-y-vidrierias",
+    img: "/aberturas-y-vidrierias.jpg",
     subcategorias: [
       "Vidrios comunes y float",
       "Vidrios templados y laminados",
@@ -124,6 +124,21 @@ export function subcategoriasDe(nombreCategoria: string): string[] {
     CATEGORIAS.find((categoria) => categoria.nombre === nombreCategoria)
       ?.subcategorias ?? []
   );
+}
+
+/** Link público a las ofertas de una categoría. */
+export function linkCategoria(nombre: string): string {
+  return `/ofertas?categoria=${encodeURIComponent(nombre)}`;
+}
+
+/** Link público a las ofertas de una subcategoría dentro de su categoría. */
+export function linkSubcategoria(
+  categoria: string,
+  subcategoria: string,
+): string {
+  return `/ofertas?categoria=${encodeURIComponent(
+    categoria,
+  )}&subcategoria=${encodeURIComponent(subcategoria)}`;
 }
 
 export const LOCALIDADES = [

@@ -18,7 +18,7 @@ const CATEGORIAS_ESPERADAS = [
   "Madereras y carpintería",
   "Cerámicas, pisos y revestimientos",
   "Techos y zinguería",
-  "Vidrierías",
+  "Aberturas y vidrierías",
   "Máquinas, herramientas y equipos",
 ];
 

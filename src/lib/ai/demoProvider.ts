@@ -167,9 +167,9 @@ const REGLAS_BUSQUEDA: ReglaBusqueda[] = [
     categoria: "Techos y zinguería",
   },
   {
-    claves: ["vidrio", "espejo", "vidrieria"],
-    terminos: "vidrio espejo",
-    categoria: "Vidrierías",
+    claves: ["vidrio", "espejo", "vidrieria", "abertura", "ventana", "puerta"],
+    terminos: "vidrio espejo abertura",
+    categoria: "Aberturas y vidrierías",
   },
   {
     claves: ["taladro", "amoladora", "lijadora", "sierra", "atornillador"],

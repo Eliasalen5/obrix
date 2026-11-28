@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { asistenteApi } from "@shared/api/asistenteClient";
+import { CATEGORIAS } from "@shared/catalogo/categorias";
 import { DESCRIPCION_MIN, type AsistenteResponse } from "@shared/validators/asistente";
 import type { Ubicacion } from "@shared/validators/cotizacion";
 import { useAuth } from "@/auth/AuthProvider";
@@ -156,6 +157,37 @@ export default function AsistenteScreen() {
             </Pressable>
           </View>
         ) : null}
+
+        <View style={styles.rubros}>
+          <View style={styles.rubrosHeader}>
+            <Text style={styles.rubrosTitle}>Explorá por rubro</Text>
+            <Pressable onPress={() => router.push("/categorias")}>
+              <Text style={styles.link}>Ver todas</Text>
+            </Pressable>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rubrosScroll}
+          >
+            {CATEGORIAS.map((cat) => (
+              <Pressable
+                key={cat.slug}
+                style={styles.rubroChip}
+                accessibilityRole="button"
+                accessibilityLabel={cat.nombre}
+                onPress={() =>
+                  router.push({
+                    pathname: "/ofertas",
+                    params: { categoria: cat.nombre },
+                  })
+                }
+              >
+                <Text style={styles.rubroText}>{cat.nombre}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -176,6 +208,24 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: "800", color: colors.text, marginTop: 2 },
   headerActions: { flexDirection: "row", gap: 14, paddingTop: 2 },
   link: { color: colors.accent, fontWeight: "600", padding: 4 },
+  rubros: { marginTop: 28 },
+  rubrosHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  rubrosTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
+  rubrosScroll: { gap: 8, paddingRight: 8 },
+  rubroChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  rubroText: { color: colors.text, fontSize: 13, fontWeight: "600" },
   ubicacion: {
     paddingVertical: 6,
     marginBottom: 8,

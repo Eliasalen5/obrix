@@ -25,6 +25,8 @@ function Guard() {
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="cotizacion" options={{ title: "Cotización" }} />
       <Stack.Screen name="pedidos" options={{ title: "Mis pedidos" }} />
+      <Stack.Screen name="categorias" options={{ title: "Categorías" }} />
+      <Stack.Screen name="ofertas" options={{ title: "Ofertas" }} />
     </Stack>
   );
 }

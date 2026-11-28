@@ -139,7 +139,7 @@ export const productosBase: ProductoSeed[] = [
     sku: "OBR-011",
     nombre: "Vidrio float transparente 4 mm",
     unidad: "m²",
-    categoria: "Vidrierías",
+    categoria: "Aberturas y vidrierías",
     subcategoria: "Vidrios comunes y float",
     descripcion: "Vidrio float incoloro para aberturas y cerramientos.",
   },

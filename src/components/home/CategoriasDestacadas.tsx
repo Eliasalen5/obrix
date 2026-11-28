@@ -3,8 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef } from "react";
-import { guardarProyectoPendiente } from "@/lib/proyecto/pendiente";
-import { CATEGORIAS } from "@/lib/catalogo/categorias";
+import { CATEGORIAS, linkCategoria } from "@/lib/catalogo/categorias";
 
 export default function CategoriasDestacadas() {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -94,13 +93,7 @@ export default function CategoriasDestacadas() {
             {firstRow.map((cat) => (
               <Link
                 key={cat.slug}
-                href="/cliente/proyecto"
-                onClick={() =>
-                  guardarProyectoPendiente(
-                    `Quiero comprar materiales de ${cat.nombre}.`,
-                    false,
-                  )
-                }
+                href={linkCategoria(cat.nombre)}
                 className="group relative w-[200px] flex-shrink-0 overflow-hidden rounded-xl border border-neutral-200 transition-all hover:border-obrix-orange hover:shadow-lg sm:w-[220px] lg:w-[240px]"
               >
                 <div className="relative aspect-[4/3] w-full">
@@ -128,13 +121,7 @@ export default function CategoriasDestacadas() {
             {secondRow.map((cat) => (
               <Link
                 key={cat.slug}
-                href="/cliente/proyecto"
-                onClick={() =>
-                  guardarProyectoPendiente(
-                    `Quiero comprar materiales de ${cat.nombre}.`,
-                    false,
-                  )
-                }
+                href={linkCategoria(cat.nombre)}
                 className="group relative w-[200px] flex-shrink-0 overflow-hidden rounded-xl border border-neutral-200 transition-all hover:border-obrix-orange hover:shadow-lg sm:w-[220px] lg:w-[240px]"
               >
                 <div className="relative aspect-[4/3] w-full">

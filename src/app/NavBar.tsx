@@ -12,7 +12,12 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { ROLES, type Role } from "@/lib/auth/constants";
-import { CATEGORIAS, LOCALIDADES } from "@/lib/catalogo/categorias";
+import {
+  CATEGORIAS,
+  LOCALIDADES,
+  linkCategoria,
+  linkSubcategoria,
+} from "@/lib/catalogo/categorias";
 
 const UBICACION_KEY = "obrix:ubicacion";
 
@@ -52,16 +57,6 @@ function enlacesDeCuenta(role?: Role) {
     ];
   }
   return [];
-}
-
-function linkCategoria(nombre: string) {
-  return `/ofertas?categoria=${encodeURIComponent(nombre)}`;
-}
-
-function linkSubcategoria(categoria: string, subcategoria: string) {
-  return `/ofertas?categoria=${encodeURIComponent(
-    categoria,
-  )}&subcategoria=${encodeURIComponent(subcategoria)}`;
 }
 
 function Icon({

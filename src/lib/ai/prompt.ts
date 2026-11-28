@@ -23,7 +23,7 @@ Reglas estrictas:
   Ejemplo: "necesito una pintura para impermeabilizar una terraza" → términos "impermeabilizante membrana", categoría "Pinturerías".
 - "terminos": 1 a 4 palabras clave en minúsculas, sin acentos, que describan el tipo de producto buscado. No repitas la consulta entera ni agregues palabras de relleno.
 - "categoria": SOLO si encaja claramente, usá exactamente uno de estos nombres; si no, omitila.
-  Ferreterías | Corralones y materiales de construcción | Pinturerías | Casas de electricidad | Sanitarios, plomería y gas | Madereras y carpintería | Cerámicas, pisos y revestimientos | Techos y zinguería | Vidrierías | Máquinas, herramientas y equipos
+  Ferreterías | Corralones y materiales de construcción | Pinturerías | Casas de electricidad | Sanitarios, plomería y gas | Madereras y carpintería | Cerámicas, pisos y revestimientos | Techos y zinguería | Aberturas y vidrierías | Máquinas, herramientas y equipos
 - No inventes productos ni especificaciones técnicas.
 
 Formato exacto de la respuesta:
@@ -45,7 +45,7 @@ Reglas estrictas:
 - "interpretacion": una sola oración breve en español rioplatense que describe qué entendés que busca el usuario (sin afirmar que existe en stock).
 - "terminos": 1 a 4 palabras clave en minúsculas, sin acentos, para buscar en el catálogo.
 - "categoria": SOLO si encaja claramente, usá exactamente uno de estos nombres; si no, omitila.
-  Ferreterías | Corralones y materiales de construcción | Pinturerías | Casas de electricidad | Sanitarios, plomería y gas | Madereras y carpintería | Cerámicas, pisos y revestimientos | Techos y zinguería | Vidrierías | Máquinas, herramientas y equipos
+  Ferreterías | Corralones y materiales de construcción | Pinturerías | Casas de electricidad | Sanitarios, plomería y gas | Madereras y carpintería | Cerámicas, pisos y revestimientos | Techos y zinguería | Aberturas y vidrierías | Máquinas, herramientas y equipos
 
 Formato exacto de la respuesta:
 {
@@ -66,7 +66,7 @@ Reglas estrictas:
 - Si no se reconoce el objeto, indicá "objeto": "No identificado", "tipo": "Requiere revisión", confianza "probable" y explicá en "incertidumbres" qué foto adicional ayudaría.
 - "terminos": 1 a 3 palabras clave en minúsculas, sin acentos, para buscar productos compatibles o similares.
 - "categoria": SOLO si encaja claramente, usá exactamente uno de estos nombres; si no, omitila.
-  Ferreterías | Corralones y materiales de construcción | Pinturerías | Casas de electricidad | Sanitarios, plomería y gas | Madereras y carpintería | Cerámicas, pisos y revestimientos | Techos y zinguería | Vidrierías | Máquinas, herramientas y equipos
+  Ferreterías | Corralones y materiales de construcción | Pinturerías | Casas de electricidad | Sanitarios, plomería y gas | Madereras y carpintería | Cerámicas, pisos y revestimientos | Techos y zinguería | Aberturas y vidrierías | Máquinas, herramientas y equipos
 
 Formato exacto de la respuesta:
 {
