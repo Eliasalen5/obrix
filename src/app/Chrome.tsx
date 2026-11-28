@@ -3,10 +3,10 @@
 import { usePathname } from "next/navigation";
 import NavBar from "./NavBar";
 import Footer from "@/components/layout/Footer";
+import { ocultarChromePublico } from "@/lib/ui/chrome";
 
 function useOcultarChromePublico(): boolean {
-  const pathname = usePathname();
-  return Boolean(pathname?.startsWith("/comercio"));
+  return ocultarChromePublico(usePathname());
 }
 
 export function PublicNavBar() {
