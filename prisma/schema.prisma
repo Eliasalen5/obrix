@@ -1,0 +1,25 @@
+// Obrix — esquema de base de datos
+// PostgreSQL (Prisma Postgres) en todos los entornos. Sin enums de Prisma:
+// los "enums" se modelan como String + constantes/Zod en src/lib.
+//
+// Por ahora solo contiene lo necesario para el login. El modelo del negocio
+// (locales, productos, precios, pedidos) se diseña desde cero y se agrega acá.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Usuario {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  nombre       String
+  rol          String   @default("CLIENTE") // ADMIN | COMERCIO | CLIENTE
+  tokenVersion Int      @default(0) // revoca tokens/sesiones al incrementar
+  createdAt    DateTime @default(now())
+}
