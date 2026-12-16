@@ -206,3 +206,40 @@ export const importacionSchema = z.object({
     .min(1, "El archivo no tiene filas")
     .max(MAX_FILAS_IMPORTACION, `Hasta ${MAX_FILAS_IMPORTACION} filas por archivo`),
 });
+
+// ---------------------------------------------------------------------------
+// Revisión, ubicación, avisos y entorno de pruebas
+// ---------------------------------------------------------------------------
+
+export const sugerenciasQuerySchema = z.object({ estado: z.enum(["pendiente", "revisadas"]).default("pendiente") });
+
+/** Qué hace el revisor con una propuesta: emparejar con un producto existente o crear/completar uno. */
+export const decisionSchema = z.discriminatedUnion("tipo", [
+  z.object({
+    tipo: z.literal("emparejar"),
+    productoId: z.number().int().positive(),
+    tipoId: z.string().trim().max(80).nullish(),
+  }),
+  z.object({ tipo: z.literal("nuevo"), producto: productoNuevoSchema }),
+]);
+
+export const MAX_LOTE_REVISION = 500;
+export const aceptarLoteSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(MAX_LOTE_REVISION),
+});
+
+export const ubicacionSchema = z.object({
+  lat: z.number().finite().nullable(),
+  lng: z.number().finite().nullable(),
+});
+
+export const avisosSchema = z.object({
+  textos: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
+});
+
+export const cargarPruebasSchema = z.object({
+  /** Claves de los casos a cargar (ver GET /pruebas). */
+  codigos: z.array(z.string().max(300)).max(300),
+  /** Líneas propias: "nombre; precio; marca; código de barras; cantidad; unidad; categoría". */
+  propias: z.string().max(20_000).default(""),
+});

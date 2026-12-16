@@ -51,6 +51,8 @@ export function obrixLocalApi(localId?: Id) {
     buscarParecidos: (texto: string) => request<ProductoParecido[]>(url("/parecidos", { texto })),
     sugerirClasificacion: (texto: string) => request<ClasificacionSugerida>(url("/clasificacion", { texto })),
 
+    guardarUbicacion: (lat: number | null, lng: number | null) => request<Local>(url("/ubicacion"), json("PUT", { lat, lng })),
+
     guardarMapeo: (mapeo: MapeoColumnas) => request<MapeoColumnas>(url("/mapeo"), json("PUT", mapeo)),
     confirmarImportacion: (archivoNombre: string, mapeo: MapeoColumnas, filas: Record<string, string>[]) =>
       request<Importacion>(url("/importaciones"), json("POST", { archivoNombre, mapeo, filas })),

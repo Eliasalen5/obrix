@@ -3,9 +3,11 @@ import type { Atributo, Categoria, Id, Marca, Producto, Sinonimo, Tipo, Atributo
 import type { PropuestaTipo } from "@/lib/obrix/dominio/tipificar";
 import type { z } from "zod";
 import type {
-  atributoSchema, categoriaSchema, marcaSchema, productoSchema, sinonimoSchema, tipoCambiosSchema,
+  atributoSchema, categoriaSchema, decisionSchema, marcaSchema, productoSchema, sinonimoSchema, tipoCambiosSchema,
 } from "@/lib/validators/obrix";
 import type * as servidor from "@/lib/obrix/servidor/api";
+import type * as pruebas from "@/lib/obrix/servidor/pruebas";
+import type { Oferta } from "@/lib/obrix/dominio/tipos";
 
 export type { ApiResult, ApiErrorDetail } from "./httpClient";
 
@@ -17,6 +19,20 @@ export type DatosProducto = z.input<typeof productoSchema>;
 export type CambiosTipo = z.input<typeof tipoCambiosSchema>;
 export type ProductoListado = Awaited<ReturnType<typeof servidor.listarProductos>>[number];
 export type TipoListado = Awaited<ReturnType<typeof servidor.obtenerTipos>>[number];
+export type SugerenciaDetallada = Awaited<ReturnType<typeof servidor.obtenerSugerencias>>[number];
+export type DecisionRevision = z.input<typeof decisionSchema>;
+export type ResultadoLote = Awaited<ReturnType<typeof servidor.aceptarEnLote>>;
+export type MetricaRevision = Awaited<ReturnType<typeof servidor.metricaRevision>>;
+export type CasoDePrueba = pruebas.EscenarioPrueba & { clave: string };
+export interface EntornoDePruebas {
+  nombreLocal: string;
+  localId: number | null;
+  grupos: typeof pruebas.GRUPOS;
+  etapas: typeof pruebas.ETAPAS;
+  escenarios: CasoDePrueba[];
+  informe: Awaited<ReturnType<typeof pruebas.informePruebas>>;
+}
+export type ResultadoCargaPruebas = Awaited<ReturnType<typeof pruebas.cargarPruebas>>;
 export interface AtributosDeCategoria {
   propios: Atributo[];
   todos: Atributo[];
@@ -69,6 +85,26 @@ export const obrixAdminApi = {
   // Tipos de la Consola
   obtenerTipos: () => request<TipoListado[]>(`${BASE}/tipos`),
   guardarTipo: (id: string, cambios: CambiosTipo) => request<Tipo>(`${BASE}/tipos/${id}`, json("PUT", cambios)),
+  // Cola de revisión
+  obtenerSugerencias: (estado: "pendiente" | "revisadas") =>
+    request<SugerenciaDetallada[]>(`${BASE}/revision/sugerencias?estado=${estado}`),
+  resolverSugerencia: (sugerenciaId: Id, decision: DecisionRevision) =>
+    request<{ resuelta: true }>(`${BASE}/revision/sugerencias/${sugerenciaId}/resolver`, json("POST", decision)),
+  rechazarSugerencia: (sugerenciaId: Id) =>
+    request<undefined>(`${BASE}/revision/sugerencias/${sugerenciaId}/rechazar`, { method: "POST" }),
+  aceptarEnLote: (ids: Id[]) => request<ResultadoLote>(`${BASE}/revision/aceptar-lote`, json("POST", { ids })),
+  metricaRevision: () => request<MetricaRevision>(`${BASE}/revision/metrica`),
+
+  // Ofertas de cualquier local
+  actualizarOferta: (ofertaId: Id, cambios: Partial<Pick<Oferta, "precio" | "cantidad" | "unidadCodigo" | "codigoLocal" | "nombreOriginal" | "presentacion">> & { stock?: boolean | null }) =>
+    request<Oferta>(`${BASE}/ofertas/${ofertaId}`, json("PUT", cambios)),
+  aceptarAvisos: (ofertaId: Id, textos: string[]) => request<Oferta>(`${BASE}/ofertas/${ofertaId}/avisos`, json("POST", { textos })),
+
+  // Entorno de pruebas
+  obtenerPruebas: () => request<EntornoDePruebas>(`${BASE}/pruebas`),
+  cargarPruebas: (codigos: string[], propias = "") => request<ResultadoCargaPruebas>(`${BASE}/pruebas`, json("POST", { codigos, propias })),
+  quitarPruebas: () => request<undefined>(`${BASE}/pruebas`, { method: "DELETE" }),
+
   sugerirTipo: (texto: string) => request<PropuestaTipo>(`${BASE}/tipos/sugerir?texto=${encodeURIComponent(texto)}`),
 };
 

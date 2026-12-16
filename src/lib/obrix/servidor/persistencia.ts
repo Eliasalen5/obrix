@@ -107,6 +107,7 @@ function medir(texto: string) {
   if (process.env.OBRIX_TIEMPOS) console.log(`[obrix] ${texto}`);
 }
 
+const TABLAS_QUE_SE_BORRAN_PRIMERO = new Set<string>(["ofertas", "sugerencias", "filasImportacion", "importaciones"]);
 const UMBRAL_LOTE = 20;
 const TAMANO_LOTE = 500;
 
@@ -168,6 +169,15 @@ export async function guardarDiferencias(c: Cliente, antes: Datos, despues: Dato
     if (borradas.length) bajas.push([t, borradas]);
   }
 
+  // Lo que se reemplaza (misma oferta con el mismo código del local, por ejemplo) se borra ANTES de
+  // insertar lo nuevo, para no chocar con las claves únicas. Solo tablas hoja: lo que depende de ellas
+  // se borra con ellas o queda en NULL, así que borrarlas primero no rompe ninguna referencia.
+  const bajasAntes = bajas.filter(([t]) => TABLAS_QUE_SE_BORRAN_PRIMERO.has(t.nombre));
+  const bajasDespues = bajas.filter(([t]) => !TABLAS_QUE_SE_BORRAN_PRIMERO.has(t.nombre));
+  for (const [t, claves] of [...bajasAntes].reverse()) {
+    await delegado(c, t).deleteMany({ where: { [campoClave(t)]: { in: claves } } });
+  }
+
   // Altas en orden de dependencia (las categorías, de la raíz hacia abajo)
   for (const [t, filas] of altas) {
     const datos = t.nombre === "categorias" ? [...filas].sort((x, y) => (x.nivel as number) - (y.nivel as number)) : filas;
@@ -190,7 +200,7 @@ export async function guardarDiferencias(c: Cliente, antes: Datos, despues: Dato
     medir(`cambios ${t.nombre}: ${claves.length} filas en ${Date.now() - t0} ms`);
   }
   // Bajas al revés: primero lo que depende de otras tablas
-  for (const [t, claves] of [...bajas].reverse()) {
+  for (const [t, claves] of [...bajasDespues].reverse()) {
     await delegado(c, t).deleteMany({ where: { [campoClave(t)]: { in: claves } } });
   }
 

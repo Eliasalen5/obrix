@@ -5,6 +5,7 @@
 import "dotenv/config";
 import { prisma } from "@/lib/prisma";
 import * as api from "@/lib/obrix/servidor/api";
+import * as pruebas from "@/lib/obrix/servidor/pruebas";
 import { escribirObrix, leerObrix } from "@/lib/obrix/servidor/persistencia";
 
 let fallas = 0;
@@ -69,6 +70,22 @@ async function main() {
   for (const o of lote) {
     await prisma.oferta.update({ where: { id: o.id }, data: { precio: o.precio, precioAnterior: o.precioAnterior, precioUnidadBase: o.precioUnidadBase, stock: o.stock, actualizadoAt: o.actualizadoAt } });
   }
+
+  // 7. entorno de pruebas: carga, informe y limpieza completa
+  const conteo = async () => ({
+    locales: await prisma.local.count(), ofertas: await prisma.oferta.count(), productos: await prisma.producto.count(),
+    sugerencias: await prisma.sugerencia.count(), importaciones: await prisma.importacion.count(), filas: await prisma.filaImportacion.count(),
+  });
+  const base = await conteo();
+  const carga = await escribirObrix(() => pruebas.cargarPruebas(pruebas.ESCENARIOS.map(pruebas.claveEscenario), pruebas.leerLineasPropias("Caño PVC 110 mm x 4 m; 18000; Tigre")));
+  const informe = await leerObrix(() => pruebas.informePruebas(), { filas: true });
+  ok(carga.rechazadasAMano.length === 0 && informe.length === pruebas.ESCENARIOS.length + 1, `entorno de pruebas: ${informe.length} líneas en el informe`);
+  ok(informe.some((l) => l.etapa === "rechazada_en_la_carga") && informe.some((l) => l.etapa === "en_revision"), "el informe distingue lo rechazado en la carga de lo que espera revisión");
+  await escribirObrix(() => pruebas.cargarPruebas(["bien:PRB-001:Código de barras de un producto que ya está en el catálogo."], []));
+  ok((await prisma.local.count({ where: { nombre: pruebas.NOMBRE_LOCAL_PRUEBAS } })) === 1, "volver a cargar reutiliza el local de pruebas");
+  await escribirObrix(() => pruebas.quitarLocalDePruebas());
+  const fin = await conteo();
+  ok(JSON.stringify(fin) === JSON.stringify(base), `quitar el local de pruebas deja la base como estaba (${JSON.stringify(fin)})`);
 
   // restaurar la oferta original
   await prisma.oferta.update({ where: { id: orig.id }, data: { precio: orig.precio, precioAnterior: orig.precioAnterior, precioUnidadBase: orig.precioUnidadBase, actualizadoAt: orig.actualizadoAt } });
