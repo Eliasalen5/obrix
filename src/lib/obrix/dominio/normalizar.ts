@@ -25,6 +25,21 @@ export function sinTildes(texto: string): string {
  */
 export function normalizarTexto(texto: string | null | undefined): string {
   if (!texto) return '';
+  const entrada = String(texto);
+  const guardado = CACHE.get(entrada);
+  if (guardado !== undefined) return guardado;
+  const salida = calcularNormalizado(entrada);
+  // Es una función pura que se repite muchísimo (cada oferta se compara contra todo el catálogo):
+  // se recuerda lo ya calculado, con tope para no crecer sin límite.
+  if (CACHE.size >= CACHE_MAXIMO) CACHE.clear();
+  CACHE.set(entrada, salida);
+  return salida;
+}
+
+const CACHE = new Map<string, string>();
+const CACHE_MAXIMO = 50_000;
+
+function calcularNormalizado(texto: string): string {
   let t = sinTildes(String(texto).toLowerCase());
   t = t.replace(/²/g, '2').replace(/³/g, '3');
   t = t.replace(/(\d),(\d)/g, '$1.$2'); // 2,03 -> 2.03

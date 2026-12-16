@@ -6,6 +6,7 @@
 //
 // Las escrituras se serializan con un bloqueo de la base (una a la vez), porque los ids nuevos
 // se calculan a partir del máximo actual.
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Datos } from "../dominio/tipos";
 import { correrEnContexto } from "./contexto";
@@ -74,11 +75,15 @@ export async function leerObrix<T>(fn: () => Promise<T>, opciones: OpcionesDatos
 export async function escribirObrix<T>(fn: () => Promise<T>, opciones: OpcionesDatos = {}): Promise<T> {
   return prisma.$transaction(
     async (tx) => {
+      const t0 = Date.now();
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CLAVE_BLOQUEO}::bigint)`;
       const antes = await cargarDatos(tx, opciones, true);
+      const t1 = Date.now();
       const contexto = { datos: structuredClone(antes), revisor: opciones.revisor ?? "Administrador" };
       const resultado = await correrEnContexto(contexto, fn);
+      const t2 = Date.now();
       await guardarDiferencias(tx, antes, contexto.datos);
+      medir(`cargar ${t1 - t0} ms, reglas ${t2 - t1} ms, guardar ${Date.now() - t2} ms`);
       return resultado;
     },
     { timeout: 60_000, maxWait: 15_000 },
@@ -95,6 +100,51 @@ function indexar(t: Tabla, datos: Datos): FilasPorClave {
     mapa.set(t.clave(x as never), { fila, firma: JSON.stringify(fila) });
   }
   return mapa;
+}
+
+/** Con OBRIX_TIEMPOS=1 muestra cuánto tarda cada etapa de una escritura (para medir, no para producción). */
+function medir(texto: string) {
+  if (process.env.OBRIX_TIEMPOS) console.log(`[obrix] ${texto}`);
+}
+
+const UMBRAL_LOTE = 20;
+const TAMANO_LOTE = 500;
+
+const aColumna = (campo: string) => campo.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+
+/**
+ * Muchas filas modificadas (una importación): un UPDATE por cada 500 en vez de uno por fila,
+ * que contra una base remota tarda más que el tiempo de la transacción. Postgres convierte los
+ * valores al tipo de cada columna (jsonb_populate_recordset), así que no hace falta declararlos.
+ * Los nombres de columna son los de los campos en snake_case, como en el esquema de Prisma.
+ */
+async function actualizarEnLote(c: Cliente, t: Tabla, campoId: string, filas: Record<string, unknown>[]): Promise<void> {
+  const columnas = Object.keys(filas[0]).filter((k) => k !== campoId && k !== "createdAt");
+  const nombres = columnas.concat(campoId).map(aColumna);
+  if (!nombres.every((n) => /^[a-z][a-z0-9_]*$/.test(n)) || !/^[a-z][a-z0-9_]*$/.test(t.sql)) {
+    throw new Error("Nombre de columna o tabla inválido");
+  }
+  const asignaciones = columnas.map((k) => `"${aColumna(k)}" = r."${aColumna(k)}"`).join(", ");
+  const idCol = aColumna(campoId);
+  for (let i = 0; i < filas.length; i += TAMANO_LOTE) {
+    const lote = filas.slice(i, i + TAMANO_LOTE).map((f) => {
+      const fila: Record<string, unknown> = {};
+      for (const k of columnas.concat(campoId)) {
+        const v = f[k];
+        // Prisma.DbNull / JsonNull son marcadores de Prisma: en la base son NULL.
+        fila[aColumna(k)] = v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date) && isMarcadorNulo(v) ? null : v;
+      }
+      return fila;
+    });
+    await c.$executeRawUnsafe(
+      `UPDATE "${t.sql}" AS t SET ${asignaciones} FROM jsonb_populate_recordset(NULL::"${t.sql}", $1::jsonb) AS r WHERE t."${idCol}" = r."${idCol}"`,
+      JSON.stringify(lote),
+    );
+  }
+}
+
+function isMarcadorNulo(v: object): boolean {
+  return v === Prisma.DbNull || v === Prisma.JsonNull || v === Prisma.AnyNull;
 }
 
 /** Escribe en la base lo que cambió entre `antes` y `despues`. */
@@ -121,15 +171,23 @@ export async function guardarDiferencias(c: Cliente, antes: Datos, despues: Dato
   // Altas en orden de dependencia (las categorías, de la raíz hacia abajo)
   for (const [t, filas] of altas) {
     const datos = t.nombre === "categorias" ? [...filas].sort((x, y) => (x.nivel as number) - (y.nivel as number)) : filas;
+    const t0 = Date.now();
     await delegado(c, t).createMany({ data: datos });
+    medir(`alta ${t.nombre}: ${datos.length} filas en ${Date.now() - t0} ms`);
   }
   for (const [t, claves, mapa] of cambios) {
     const campo = campoClave(t);
-    for (const k of claves) {
-      const { [campo]: _omitida, createdAt: _creada, ...datos } = mapa.get(k)!;
-      void _omitida; void _creada;
-      await delegado(c, t).update({ where: { [campo]: k }, data: datos });
+    const t0 = Date.now();
+    if (claves.length > UMBRAL_LOTE) {
+      await actualizarEnLote(c, t, campo, claves.map((k) => mapa.get(k)!));
+    } else {
+      for (const k of claves) {
+        const { [campo]: _omitida, createdAt: _creada, ...datos } = mapa.get(k)!;
+        void _omitida; void _creada;
+        await delegado(c, t).update({ where: { [campo]: k }, data: datos });
+      }
     }
+    medir(`cambios ${t.nombre}: ${claves.length} filas en ${Date.now() - t0} ms`);
   }
   // Bajas al revés: primero lo que depende de otras tablas
   for (const [t, claves] of [...bajas].reverse()) {

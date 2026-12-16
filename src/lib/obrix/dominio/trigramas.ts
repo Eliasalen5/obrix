@@ -1,7 +1,20 @@
 // Similitud por trigramas, igual que la extensión pg_trgm de Postgres
 // (cada palabra se rellena con dos espacios adelante y uno atrás).
 
+const CACHE = new Map<string, Set<string>>();
+const CACHE_MAXIMO = 50_000;
+
+/** El resultado se recuerda (cada oferta se compara contra todo el catálogo): no se debe modificar. */
 export function trigramas(texto: string): Set<string> {
+  const guardado = CACHE.get(texto);
+  if (guardado) return guardado;
+  const resultado = calcular(texto);
+  if (CACHE.size >= CACHE_MAXIMO) CACHE.clear();
+  CACHE.set(texto, resultado);
+  return resultado;
+}
+
+function calcular(texto: string): Set<string> {
   const resultado = new Set<string>();
   for (const palabra of texto.split(/[^a-z0-9]+/).filter(Boolean)) {
     const p = `  ${palabra} `;

@@ -54,6 +54,22 @@ async function main() {
   ok(seg.id > nuevo.id, `la secuencia siguió: el próximo id automático es ${seg.id}`);
   await prisma.producto.delete({ where: { id: seg.id } });
 
+  // 6. muchas filas modificadas a la vez (actualización en lote): mismos valores que una por una
+  const lote = await prisma.oferta.findMany({ orderBy: { id: "asc" }, take: 30 });
+  const sube = (n: number) => Math.round(n * 1.5 * 100) / 100;
+  await escribirObrix(async () => {
+    for (const o of lote) await api.actualizarOferta(o.id, { precio: sube(Number(o.precio)), stock: o.stock === null ? true : !o.stock });
+  });
+  const trasLote = await prisma.oferta.findMany({ where: { id: { in: lote.map((o) => o.id) } }, orderBy: { id: "asc" } });
+  ok(
+    trasLote.every((o, i) => Number(o.precio) === sube(Number(lote[i].precio)) && Number(o.precioAnterior) === Number(lote[i].precio) && o.stock !== lote[i].stock),
+    `lote de ${lote.length} ofertas: precio, precio anterior y stock guardados`,
+  );
+  ok(trasLote.every((o, i) => Number(o.precioUnidadBase) !== Number(lote[i].precioUnidadBase) && o.localId === lote[i].localId && o.codigoLocal === lote[i].codigoLocal), "lote: precio por unidad recalculado y el resto intacto");
+  for (const o of lote) {
+    await prisma.oferta.update({ where: { id: o.id }, data: { precio: o.precio, precioAnterior: o.precioAnterior, precioUnidadBase: o.precioUnidadBase, stock: o.stock, actualizadoAt: o.actualizadoAt } });
+  }
+
   // restaurar la oferta original
   await prisma.oferta.update({ where: { id: orig.id }, data: { precio: orig.precio, precioAnterior: orig.precioAnterior, precioUnidadBase: orig.precioUnidadBase, actualizadoAt: orig.actualizadoAt } });
   console.log(fallas ? `\n${fallas} FALLAS` : "\nTodo bien (datos restaurados)");

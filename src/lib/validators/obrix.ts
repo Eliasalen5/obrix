@@ -146,3 +146,63 @@ export const tipoCambiosSchema = z
   .refine((c) => Object.keys(c).length > 0, "No hay cambios para guardar");
 
 export const sugerirTipoQuerySchema = z.object({ texto: z.string().trim().min(1).max(300) });
+
+// ---------------------------------------------------------------------------
+// Carga del comercio
+// ---------------------------------------------------------------------------
+
+/** Para ADMIN: con qué local trabajar. Un COMERCIO lo ignora (usa el suyo). */
+export const localIdQuerySchema = z.object({ localId: entero.optional() });
+
+export const ofertaSchema = z.object({
+  codigoLocal: texto(60),
+  nombreOriginal: texto(300),
+  precio: z.number().positive().max(1_000_000_000),
+  presentacion: textoOpcional(120),
+  cantidad: z.number().positive().max(1_000_000),
+  unidadCodigo: texto(10),
+  stock: z.boolean().nullish(),
+});
+
+export const ofertaCambiosSchema = ofertaSchema
+  .partial()
+  .refine((c) => Object.keys(c).length > 0, "No hay cambios para guardar");
+
+/** El local eligió un producto que ya existe: solo carga su precio. */
+export const crearOfertaSchema = z.object({
+  productoId: z.number().int().positive(),
+  oferta: ofertaSchema,
+});
+
+/** Producto nuevo (queda provisorio, a revisión) más la oferta del local. El estado no lo elige el comercio. */
+export const productoNuevoSchema = productoSchema.omit({ estado: true });
+export const crearProductoYOfertaSchema = z.object({
+  producto: productoNuevoSchema,
+  oferta: ofertaSchema,
+});
+
+export const textoQuerySchema = z.object({ texto: z.string().trim().min(1).max(300) });
+
+export const CAMPOS_IMPORTACION = [
+  "codigo_local", "nombre", "precio", "marca", "gtin", "presentacion",
+  "cantidad", "unidad", "categoria", "descripcion", "stock",
+] as const;
+
+export const mapeoSchema = z.object(
+  Object.fromEntries(CAMPOS_IMPORTACION.map((c) => [c, z.string().trim().min(1).max(200).optional()])) as Record<
+    (typeof CAMPOS_IMPORTACION)[number],
+    z.ZodOptional<z.ZodString>
+  >,
+).strict();
+
+export const MAX_FILAS_IMPORTACION = 5000;
+
+export const importacionSchema = z.object({
+  archivoNombre: texto(200),
+  mapeo: mapeoSchema,
+  /** Las filas del archivo tal cual (encabezado → texto). El servidor las valida de nuevo. */
+  filas: z
+    .array(z.record(z.string().max(200), z.string().max(1000)).refine((f) => Object.keys(f).length <= 80, "Demasiadas columnas"))
+    .min(1, "El archivo no tiene filas")
+    .max(MAX_FILAS_IMPORTACION, `Hasta ${MAX_FILAS_IMPORTACION} filas por archivo`),
+});
