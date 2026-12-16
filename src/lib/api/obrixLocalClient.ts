@@ -2,6 +2,7 @@ import { request } from "./httpClient";
 import type { z } from "zod";
 import type { Categoria, Atributo, FilaImportacion, Id, Importacion, Local, MapeoColumnas, Marca, Oferta, Producto, Unidad } from "@/lib/obrix/dominio/tipos";
 import type { ofertaSchema, productoNuevoSchema } from "@/lib/validators/obrix";
+import type { PropuestaTipo } from "@/lib/obrix/dominio/tipificar";
 import type * as servidor from "@/lib/obrix/servidor/api";
 
 export type { ApiResult, ApiErrorDetail } from "./httpClient";
@@ -11,10 +12,12 @@ export type DatosProductoNuevo = z.input<typeof productoNuevoSchema>;
 export type OfertaDetallada = Awaited<ReturnType<typeof servidor.ofertasDelLocal>>[number];
 export type ProductoParecido = Awaited<ReturnType<typeof servidor.buscarParecidos>>[number];
 export type ClasificacionSugerida = Awaited<ReturnType<typeof servidor.sugerirClasificacion>>;
+export type TipoListado = Awaited<ReturnType<typeof servidor.obtenerTipos>>[number];
 export interface ReferenciasLocal {
   local: Local | null;
   marcas: Marca[];
   categorias: Categoria[];
+  tipos: TipoListado[];
   unidades: Unidad[];
 }
 
@@ -50,6 +53,8 @@ export function obrixLocalApi(localId?: Id) {
 
     buscarParecidos: (texto: string) => request<ProductoParecido[]>(url("/parecidos", { texto })),
     sugerirClasificacion: (texto: string) => request<ClasificacionSugerida>(url("/clasificacion", { texto })),
+
+    sugerirTipo: (texto: string) => request<PropuestaTipo>(url("/tipos/sugerir", { texto })),
 
     guardarUbicacion: (lat: number | null, lng: number | null) => request<Local>(url("/ubicacion"), json("PUT", { lat, lng })),
 

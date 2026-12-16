@@ -47,7 +47,7 @@ function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
   if (role === ROLES.COMERCIO) {
     return [
       { href: "/comercio", label: "Panel de comercio" },
-      { href: "/comercio/ofertas", label: "Mis ofertas" },
+      { href: "/comercio/ofertas", label: "Mis productos" },
       { href: "/comercio/pedidos", label: "Pedidos recibidos", inactivo: true },
     ];
   }

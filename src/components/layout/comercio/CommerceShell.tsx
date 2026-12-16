@@ -135,7 +135,11 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: "Principal",
     items: [
       { href: "/comercio", label: "Resumen", icon: "home" },
-      { href: "/comercio/ofertas", label: "Productos", icon: "box" },
+      { href: "/comercio/ofertas", label: "Mis productos", icon: "box" },
+      { href: "/comercio/cargar", label: "Cargar producto", icon: "tag" },
+      { href: "/comercio/importar", label: "Importar lista", icon: "file" },
+      { href: "/comercio/historial", label: "Historial", icon: "chart" },
+      { href: "/comercio/local", label: "Datos del local", icon: "store" },
       { href: "/comercio/pedidos", label: "Pedidos", icon: "orders", soon: true },
     ],
   },
