@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EnlaceInactivo } from "@/components/ui/EnlaceInactivo";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -147,9 +148,9 @@ export default function Footer() {
               <ul className="space-y-2">
                 {COMERCIO_LINKS.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-neutral-300 hover:text-obrix-orange transition-colors">
+                    <EnlaceInactivo className="text-sm text-neutral-300">
                       {link.label}
-                    </Link>
+                    </EnlaceInactivo>
                   </li>
                 ))}
               </ul>

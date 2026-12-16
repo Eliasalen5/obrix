@@ -66,7 +66,7 @@ export default function IngresarForm() {
     <main className="mx-auto w-full max-w-md flex-1 px-4 py-12">
       <h1 className="text-2xl font-semibold">Ingresar a Obrix</h1>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Entrá con tu cuenta para cotizar y gestionar pedidos.
+        Entrá con tu cuenta para cotizar y comparar.
       </p>
 
       {avisoContinuidad && (
@@ -138,9 +138,14 @@ export default function IngresarForm() {
         </p>
         <p>
           ¿Sos comercio?{" "}
-          <a className="text-blue-600 hover:underline" href="/registro/comercio">
+          <span
+            role="link"
+            aria-disabled="true"
+            title="Próximamente"
+            className="cursor-not-allowed text-blue-600 opacity-60"
+          >
             Solicitar alta
-          </a>
+          </span>
         </p>
       </div>
     </main>

@@ -7,16 +7,12 @@ import {
   DESCRIPCION_MAX,
   DESCRIPCION_MIN,
 } from "@/lib/validators/asistente";
-import {
-  DETALLE_MAX,
-  DETALLE_MIN,
-  IMAGEN_MAX_BYTES,
-  TIPOS_IMAGEN_PERMITIDOS,
-} from "@/lib/validators/vision";
 import { guardarProyectoPendiente } from "@/lib/proyecto/pendiente";
-import { visionApi } from "@/lib/api/visionClient";
-import { guardarFotoVision } from "@/lib/vision/foto";
-import { guardarResultadoVision } from "@/lib/vision/resultado";
+
+// Búsqueda por imagen fuera del alcance actual (ver docs/V3-PROXIMAS-TAREAS.md):
+// la pestaña se ve igual pero no hace nada.
+const DETALLE_MAX = 500;
+const TIPOS_IMAGEN_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"];
 
 type Modo = "escribir" | "foto";
 
@@ -51,11 +47,9 @@ export default function HeroAsistente() {
 
   const [foto, setFoto] = useState<File | null>(null);
   const [detalle, setDetalle] = useState("");
-  const [analizando, setAnalizando] = useState(false);
   const [errorFoto, setErrorFoto] = useState<string | null>(null);
 
   const tareaValida = tarea.trim().length >= DESCRIPCION_MIN;
-  const detalleValido = detalle.trim().length >= DETALLE_MIN;
 
   function cambiarModo(nuevo: Modo) {
     setModo(nuevo);
@@ -76,34 +70,8 @@ export default function HeroAsistente() {
     router.push("/cliente/proyecto");
   }
 
-  async function onIdentificar(event: FormEvent<HTMLFormElement>) {
+  function onIdentificar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!foto) {
-      setErrorFoto("Elegí o sacá una fotografía del material.");
-      return;
-    }
-    const detalleLimpio = detalle.trim();
-    if (detalleLimpio.length < DETALLE_MIN) {
-      setErrorFoto(
-        `Contá qué querés hacer con lo que muestra la foto (mínimo ${DETALLE_MIN} caracteres).`,
-      );
-      return;
-    }
-    if (foto.size > IMAGEN_MAX_BYTES) {
-      setErrorFoto("La fotografía supera el máximo de 4 MB.");
-      return;
-    }
-    setErrorFoto(null);
-    setAnalizando(true);
-    const res = await visionApi.identificar(foto, detalleLimpio);
-    setAnalizando(false);
-    if (!res.ok) {
-      setErrorFoto(res.error);
-      return;
-    }
-    guardarResultadoVision(res.data);
-    guardarFotoVision(foto);
-    router.push("/busqueda/foto");
   }
 
   return (
@@ -271,10 +239,11 @@ export default function HeroAsistente() {
                   </p>
                   <button
                     type="submit"
-                    disabled={!foto || !detalleValido || analizando}
+                    disabled
+                    title="Próximamente"
                     className="rounded-full bg-obrix-orange px-5 py-2.5 font-semibold text-obrix-black transition-colors hover:bg-[#e85c00] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {analizando ? "Analizando foto…" : "Identificar material"}
+                    Identificar material
                   </button>
                 </div>
                 {errorFoto && (

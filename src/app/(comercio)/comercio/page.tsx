@@ -1,5 +1,5 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import ResumenComercio from "./ResumenComercio";
 
 export default function ComercioPanel() {
   return (
@@ -7,9 +7,14 @@ export default function ComercioPanel() {
       <PageHeader
         eyebrow="Resumen"
         title="Tu negocio de un vistazo"
-        description="Gestioná tus productos y pedidos, y seguí la actividad de tu comercio."
+        description="Gestioná tus productos y seguí la actividad de tu comercio."
       />
-      <ResumenComercio />
+      <Link
+        href="/comercio/ofertas"
+        className="inline-block rounded-full bg-obrix-orange px-5 py-2.5 text-sm font-semibold text-obrix-black transition-colors hover:bg-[#e85c00]"
+      >
+        Ir a mis productos
+      </Link>
     </div>
   );
 }

@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { asistenteApi, type AsistenteResponse } from "@/lib/api/asistenteClient";
 import { consumirProyectoPendiente } from "@/lib/proyecto/pendiente";
 import {
   cotizacionApi,
-  type ComercioComparado,
   type CotizacionResponse,
 } from "@/lib/api/cotizacionClient";
-import { pedidoApi, type Pedido } from "@/lib/api/pedidoClient";
 import { formatARS } from "@/lib/utils/format";
 
 type Paso = "describir" | "materiales" | "ranking";
@@ -32,7 +29,6 @@ export default function ProyectoWizard() {
   );
 
   const [cotizacion, setCotizacion] = useState<CotizacionResponse | null>(null);
-  const [pedido, setPedido] = useState<Pedido | null>(null);
 
   const estimar = useCallback(async (texto?: string) => {
     setMensaje(null);
@@ -105,29 +101,6 @@ export default function ProyectoWizard() {
     setCotizacion(res.data);
     setPaso("ranking");
   }, [materiales, descripcion, ubicacion]);
-
-  const hacerPedido = useCallback(
-    async (comercio: ComercioComparado) => {
-      if (!cotizacion) return;
-      setMensaje(null);
-      setOcupado(true);
-      const res = await pedidoApi.crear({
-        cotizacionId: cotizacion.cotizacion.id,
-        comercioId: comercio.comercioId,
-      });
-      setOcupado(false);
-      if (!res.ok) {
-        setMensaje({ tipo: "error", texto: res.error });
-        return;
-      }
-      setPedido(res.data);
-      setMensaje({
-        tipo: "ok",
-        texto: `Pedido creado en ${comercio.nombre}.`,
-      });
-    },
-    [cotizacion],
-  );
 
   const usarUbicacion = useCallback(() => {
     if (!navigator.geolocation) return;
@@ -323,15 +296,6 @@ export default function ProyectoWizard() {
 
       {paso === "ranking" && cotizacion && (
         <section className="space-y-4">
-          {pedido && (
-            <div className="rounded-lg border border-green-500/40 bg-green-500/5 p-3 text-sm">
-              Pedido creado por {formatARS(pedido.total)} en {pedido.comercio.nombre}.{" "}
-              <Link href="/cliente/pedidos" className="text-blue-600 underline">
-                Ver mis pedidos
-              </Link>
-            </div>
-          )}
-
           {cotizacion.comparacion.advertencias.map((a, i) => (
             <p key={i} className="text-xs text-amber-600 dark:text-amber-500">
               {a}
@@ -398,9 +362,9 @@ export default function ProyectoWizard() {
                   )}
 
                   <button
-                    onClick={() => void hacerPedido(c)}
-                    disabled={ocupado}
-                    className="mt-3 rounded bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+                    disabled
+                    title="Próximamente"
+                    className="mt-3 rounded bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
                   >
                     Hacer pedido
                   </button>

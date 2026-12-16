@@ -12,6 +12,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { ROLES, type Role } from "@/lib/auth/constants";
+import { EnlaceInactivo } from "@/components/ui/EnlaceInactivo";
 import {
   CATEGORIAS,
   LOCALIDADES,
@@ -33,19 +34,21 @@ const ETIQUETA_ROL: Record<Role, string> = {
   [ROLES.ADMIN]: "Admin",
 };
 
-function enlacesDeCuenta(role?: Role) {
+type EnlaceCuenta = { href: string; label: string; inactivo?: boolean };
+
+function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
   if (role === ROLES.CLIENTE) {
     return [
       { href: "/cliente", label: "Mi panel" },
       { href: "/cliente/proyecto", label: "Nuevo proyecto" },
-      { href: "/cliente/pedidos", label: "Mis pedidos" },
+      { href: "/cliente/pedidos", label: "Mis pedidos", inactivo: true },
     ];
   }
   if (role === ROLES.COMERCIO) {
     return [
       { href: "/comercio", label: "Panel de comercio" },
       { href: "/comercio/ofertas", label: "Mis ofertas" },
-      { href: "/comercio/pedidos", label: "Pedidos recibidos" },
+      { href: "/comercio/pedidos", label: "Pedidos recibidos", inactivo: true },
     ];
   }
   if (role === ROLES.ADMIN) {
@@ -53,7 +56,7 @@ function enlacesDeCuenta(role?: Role) {
       { href: "/dashboard", label: "Panel" },
       { href: "/catalogo", label: "Catálogo maestro" },
       { href: "/solicitudes", label: "Solicitudes de productos" },
-      { href: "/solicitudes-comercio", label: "Altas de comercio" },
+      { href: "/solicitudes-comercio", label: "Altas de comercio", inactivo: true },
     ];
   }
   return [];
@@ -397,15 +400,24 @@ export default function NavBar() {
                         </p>
                       </div>
                       <nav className="mt-1">
-                        {enlacesCuenta.map((enlace) => (
-                          <Link
-                            key={enlace.href}
-                            href={enlace.href}
-                            className="block rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"
-                          >
-                            {enlace.label}
-                          </Link>
-                        ))}
+                        {enlacesCuenta.map((enlace) =>
+                          enlace.inactivo ? (
+                            <EnlaceInactivo
+                              key={enlace.href}
+                              className="block rounded-lg px-3 py-2 text-sm text-neutral-700"
+                            >
+                              {enlace.label}
+                            </EnlaceInactivo>
+                          ) : (
+                            <Link
+                              key={enlace.href}
+                              href={enlace.href}
+                              className="block rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"
+                            >
+                              {enlace.label}
+                            </Link>
+                          ),
+                        )}
                       </nav>
                       <button
                         type="button"
@@ -429,12 +441,9 @@ export default function NavBar() {
                       >
                         Crear cuenta cliente
                       </Link>
-                      <Link
-                        href="/registro/comercio"
-                        className="rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"
-                      >
+                      <EnlaceInactivo className="rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black">
                         Sumar mi comercio
-                      </Link>
+                      </EnlaceInactivo>
                     </nav>
                   )}
                 </div>
@@ -629,15 +638,24 @@ export default function NavBar() {
               <div className="border-t border-neutral-200 pt-3">
                 {role ? (
                   <div className="grid gap-1">
-                    {enlacesCuenta.map((enlace) => (
-                      <Link
-                        key={enlace.href}
-                        href={enlace.href}
-                        className="rounded-lg px-3 py-2 text-sm text-neutral-700 hover:bg-obrix-gray hover:text-obrix-black"
-                      >
-                        {enlace.label}
-                      </Link>
-                    ))}
+                    {enlacesCuenta.map((enlace) =>
+                      enlace.inactivo ? (
+                        <EnlaceInactivo
+                          key={enlace.href}
+                          className="rounded-lg px-3 py-2 text-sm text-neutral-700"
+                        >
+                          {enlace.label}
+                        </EnlaceInactivo>
+                      ) : (
+                        <Link
+                          key={enlace.href}
+                          href={enlace.href}
+                          className="rounded-lg px-3 py-2 text-sm text-neutral-700 hover:bg-obrix-gray hover:text-obrix-black"
+                        >
+                          {enlace.label}
+                        </Link>
+                      ),
+                    )}
                     <button
                       type="button"
                       onClick={() => void signOut({ callbackUrl: "/" })}
@@ -660,12 +678,9 @@ export default function NavBar() {
                     >
                       Crear cuenta cliente
                     </Link>
-                    <Link
-                      href="/registro/comercio"
-                      className="rounded-full border border-neutral-300 px-4 py-2 text-center text-sm font-medium"
-                    >
+                    <EnlaceInactivo className="rounded-full border border-neutral-300 px-4 py-2 text-center text-sm font-medium">
                       Sumar mi comercio
-                    </Link>
+                    </EnlaceInactivo>
                   </div>
                 )}
               </div>

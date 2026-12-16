@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { EnlaceInactivo } from "@/components/ui/EnlaceInactivo";
 
 export default function ParaComerciosCTA() {
   return (
@@ -80,12 +80,9 @@ export default function ParaComerciosCTA() {
                 Sumate gratis, sin comisiones ocultas
               </li>
             </ul>
-            <Link
-              href="/registro/comercio"
-              className="mt-8 inline-block rounded-full bg-obrix-orange px-6 py-2.5 font-semibold text-obrix-black transition-colors hover:bg-[#e85c00]"
-            >
+            <EnlaceInactivo className="mt-8 inline-block rounded-full bg-obrix-orange px-6 py-2.5 font-semibold text-obrix-black">
               Quiero sumar mi negocio
-            </Link>
+            </EnlaceInactivo>
           </div>
         </div>
       </div>

@@ -5,8 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { Badge } from "@/components/ui";
-import { getPlan } from "@/lib/planes";
 import { cn } from "@/lib/ui/cn";
 
 type IconName =
@@ -138,7 +136,7 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/comercio", label: "Resumen", icon: "home" },
       { href: "/comercio/ofertas", label: "Productos", icon: "box" },
-      { href: "/comercio/pedidos", label: "Pedidos", icon: "orders" },
+      { href: "/comercio/pedidos", label: "Pedidos", icon: "orders", soon: true },
     ],
   },
   {
@@ -160,7 +158,7 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
   {
     label: "Cuenta",
     items: [
-      { href: "/comercio/perfil", label: "Perfil comercial", icon: "user" },
+      { href: "/comercio/perfil", label: "Perfil comercial", icon: "user", soon: true },
       { href: "/comercio/plan", label: "Plan y facturación", icon: "card", soon: true },
     ],
   },
@@ -241,15 +239,12 @@ function NavList({
 function SidebarContent({
   pathname,
   comercioNombre,
-  planId,
   onNavigate,
 }: {
   pathname: string;
   comercioNombre: string;
-  planId: string;
   onNavigate?: () => void;
 }) {
-  const plan = getPlan(planId);
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto px-3 py-5">
       <Link
@@ -274,29 +269,10 @@ function SidebarContent({
       <NavList pathname={pathname} onNavigate={onNavigate} />
 
       <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-obrix-white">{plan.nombre}</p>
-          <span className="rounded-full bg-obrix-orange/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-obrix-orange">
-            Actual
-          </span>
-        </div>
+        <p className="text-xs font-semibold text-obrix-white">Mi comercio</p>
         <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">
           {comercioNombre}
         </p>
-        <p className="mt-1 text-[11px] text-neutral-400">
-          Comisión {plan.comisionPct}% ·{" "}
-          {plan.limiteProductos === null
-            ? "Productos ilimitados"
-            : `${plan.limiteProductos} productos`}
-        </p>
-        <button
-          type="button"
-          disabled
-          title="Próximamente"
-          className="mt-3 w-full cursor-not-allowed rounded-lg bg-obrix-orange/40 px-3 py-1.5 text-xs font-semibold text-obrix-black"
-        >
-          Mejorar plan (pronto)
-        </button>
       </div>
     </div>
   );
@@ -304,11 +280,9 @@ function SidebarContent({
 
 export default function CommerceShell({
   comercioNombre,
-  planId,
   children,
 }: {
   comercioNombre: string;
-  planId: string;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -316,7 +290,6 @@ export default function CommerceShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
-  const plan = getPlan(planId);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -354,7 +327,6 @@ export default function CommerceShell({
         <SidebarContent
           pathname={pathname}
           comercioNombre={comercioNombre}
-          planId={planId}
         />
       </aside>
 
@@ -370,8 +342,7 @@ export default function CommerceShell({
             <SidebarContent
               pathname={pathname}
               comercioNombre={comercioNombre}
-              planId={planId}
-              onNavigate={() => setMobileOpen(false)}
+                  onNavigate={() => setMobileOpen(false)}
             />
           </div>
         </div>
@@ -398,10 +369,6 @@ export default function CommerceShell({
           </div>
 
           <div className="ml-auto flex items-center gap-2">
-            <Badge tone="orange" className="hidden sm:inline-flex">
-              {plan.nombre}
-            </Badge>
-
             <div ref={accountRef} className="relative">
               <button
                 type="button"
@@ -429,13 +396,15 @@ export default function CommerceShell({
                     ) : null}
                   </div>
                   <div className="p-1.5">
-                    <Link
-                      href="/comercio/perfil"
-                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"
+                    <button
+                      type="button"
+                      disabled
+                      title="Próximamente"
+                      className="flex w-full cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-400"
                     >
                       <Icon name="user" className="h-4 w-4" />
                       Perfil comercial
-                    </Link>
+                    </button>
                     <Link
                       href="/"
                       className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"

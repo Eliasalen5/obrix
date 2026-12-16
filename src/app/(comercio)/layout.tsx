@@ -1,6 +1,5 @@
 import { requireComercioSession } from "@/lib/auth/requireComercio";
 import { sessionUser } from "@/lib/auth/sessionUser";
-import { PLAN_DEFAULT } from "@/lib/planes";
 import CommerceShell from "@/components/layout/comercio/CommerceShell";
 
 export default async function ComercioLayout({
@@ -12,7 +11,6 @@ export default async function ComercioLayout({
   return (
     <CommerceShell
       comercioNombre={sessionUser(session)?.name ?? "Mi comercio"}
-      planId={PLAN_DEFAULT}
     >
       {children}
     </CommerceShell>
