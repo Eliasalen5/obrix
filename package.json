@@ -12,7 +12,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:users": "tsx scripts/check-users.ts",
-    "db:probar": "tsx scripts/obrix-probar.ts"
+    "db:probar": "tsx scripts/obrix-probar.ts",
+    "db:verificar-servidor": "tsx scripts/obrix-verificar-servidor.ts"
   },
   "dependencies": {
     "@next-auth/prisma-adapter": "^1.0.7",
