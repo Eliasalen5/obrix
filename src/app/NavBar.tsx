@@ -54,8 +54,8 @@ function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
   if (role === ROLES.ADMIN) {
     return [
       { href: "/dashboard", label: "Panel" },
-      { href: "/catalogo", label: "Catálogo maestro" },
-      { href: "/solicitudes", label: "Solicitudes de productos" },
+      { href: "/dashboard/revision", label: "Cola de revisión" },
+      { href: "/dashboard/catalogo", label: "Catálogo maestro" },
       { href: "/solicitudes-comercio", label: "Altas de comercio", inactivo: true },
     ];
   }
