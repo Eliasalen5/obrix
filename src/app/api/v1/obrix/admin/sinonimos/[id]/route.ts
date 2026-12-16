@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import * as api from "@/lib/obrix/servidor/api";
-import { adminBorrar, adminEscribir, adminLeer, idDeLaRuta, idInvalido } from "@/lib/obrix/servidor/rutasAdmin";
+import { adminBorrar, adminEscribir, idDeLaRuta, idInvalido } from "@/lib/obrix/servidor/rutasAdmin";
 import { sinonimoSchema } from "@/lib/validators/obrix";
 
 export const dynamic = "force-dynamic";

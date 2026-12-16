@@ -1,0 +1,202 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { leerArchivo } from '@/lib/obrix/cliente/excel';
+import { obtenerDatos, reiniciarParaPruebas } from './almacen-memoria';
+import * as api from '@/lib/obrix/servidor/api';
+import { crearDatosSemilla } from '@/lib/obrix/semilla';
+import { motor, tamanioEnBase } from '@/lib/obrix/motor';
+import { catalogoParaConsola } from '@/lib/obrix/dominio/consola';
+import { leerStock, proponerMapeo, validarFilas } from '@/lib/obrix/dominio/importacion';
+import { proponerTipo } from '@/lib/obrix/dominio/tipificar';
+
+vi.mock('@/lib/obrix/servidor/contexto', () => import('./almacen-memoria'));
+
+describe('formato unificado con la Consola', () => {
+  const datos = crearDatosSemilla();
+  const catalogo = catalogoParaConsola(datos);
+
+  it('cada tipo de la Consola tiene una categoría del último nivel', () => {
+    expect(datos.tipos).toHaveLength(Object.keys(motor().taxonomia.TIPOS).length);
+    for (const t of datos.tipos) expect(datos.categorias.find((c) => c.id === t.categoriaId)?.nivel).toBe(3);
+  });
+
+  it('el adaptador arma los 11 locales con ubicación y explica lo que deja afuera', () => {
+    expect(catalogo.locales).toHaveLength(11);
+    expect(catalogo.locales.every((l) => l.ubicacion)).toBe(true);
+    for (const l of catalogo.locales)
+      for (const o of l.ofertas) {
+        expect(datos.tipos.some((t) => t.id === o.tipoId)).toBe(true);
+        expect(o.precio).toBeGreaterThan(0);
+        expect(tamanioEnBase(o.tipoId, o.cantidad, { u: 'C62', kg: 'KGM', g: 'GRM', L: 'LTR', mL: 'MLT', 'm³': 'MTQ', m: 'MTR', cm: 'CMT', mm: 'MMT', 'm²': 'MTK' }[o.unidad]!)).toBeGreaterThan(0);
+      }
+    expect(catalogo.excluidas.every((e) => e.detalle.length > 0)).toBe(true);
+    // Lo que no está revisado no le llega a la Consola
+    expect(catalogo.excluidas.some((e) => e.motivo === 'sin_revisar')).toBe(true);
+    // Las listas del panel no dicen stock: se aceptan con aviso
+    const tornillo = catalogo.resumen.find((r) => r.nombre === 'Ferretería El Tornillo')!;
+    expect(tornillo.incluidas).toBeGreaterThan(20);
+    expect(tornillo.sinStockConfirmado).toBe(tornillo.incluidas);
+  });
+
+  it('lo que se vende por pieza le llega en la unidad del tipo', () => {
+    const hierro = catalogo.locales[0].ofertas.find((o) => o.tipoId === 'hierro_8')!;
+    expect(hierro).toMatchObject({ cantidad: 12, unidad: 'm' });
+    expect(tamanioEnBase('placa_yeso', 1, 'C62')).toBeCloseTo(2.88);
+    expect(tamanioEnBase('cinta_papel', 1, 'C62', 'Cinta de enmascarar 24 mm x 40 m')).toBe(40);
+  });
+
+  it('propone el tipo con la confianza del normalizador', () => {
+    expect(proponerTipo(datos, 'CEMENTO LOMA NEGRA X 50 KG')).toMatchObject({ tipoId: 'cemento_portland', confianza: 'alta' });
+    expect(proponerTipo(datos, 'Pincel N° 30 El Galgo').tipoId).toBe('pincel');
+    expect(proponerTipo(datos, 'cosa rara sin nombre').tipoId).toBeNull();
+  });
+
+  it('la etapa 3 lee los atributos del catálogo además del nombre', () => {
+    const O = motor();
+    const sinMedida = { id: 'x', tipoId: 'tarugo_8', nombre: 'Tarugo nylon con tope', marca: 'Fischer', cantidad: 100, unidad: 'u', precio: 1, stock: true };
+    expect(O.productosV2.leerOferta(sinMedida, 'tarugo_8').medidas.largo).toBeUndefined();
+    const conMedida = { ...sinMedida, atributos: { diametro_mm: 8 } };
+    expect(O.productosV2.leerOferta(conMedida, 'tarugo_8').medidas.largo.valor).toBe(8);
+  });
+
+  it('la Consola encuentra el látex de varios locales y marca el stock sin confirmar', () => {
+    const O = motor();
+    const r = O.productosV2.buscar(
+      [{ nombre: 'Látex interior', tipoId: 'latex_interior', cantidad: 20, unidad: 'L', estado: 'fija' }],
+      catalogo.locales,
+    );
+    const locales = new Set<string>();
+    for (const p of r.necesidades[0].productos) for (const l of p.locales) locales.add(l.localId);
+    expect(locales.size).toBeGreaterThanOrEqual(3);
+    expect(r.necesidades[0].productos.some((p: { locales: Array<{ stockSinConfirmar: boolean }> }) => p.locales.some((l) => l.stockSinConfirmar))).toBe(true);
+  });
+});
+
+describe('stock en la importación', () => {
+  it('entiende sí, no, números y vacío', () => {
+    expect(leerStock('Sí')).toBe(true);
+    expect(leerStock('sin stock')).toBe(false);
+    expect(leerStock('12')).toBe(true);
+    expect(leerStock('0')).toBe(false);
+    expect(leerStock('')).toBeNull();
+    expect(leerStock('consultar')).toBeUndefined();
+  });
+
+  it('una columna de stock que no se entiende avisa y queda sin confirmar', () => {
+    const filas = validarFilas(
+      [{ Código: 'A1', Descripción: 'Cemento x 50 kg', Precio: '12000', Stock: 'consultar' }],
+      proponerMapeo(['Código', 'Descripción', 'Precio', 'Stock'], null),
+      [],
+    );
+    expect(filas[0].valores!.stock).toBeNull();
+    expect(filas[0].advertencias.some((a) => /stock/i.test(a.mensaje))).toBe(true);
+  });
+});
+
+describe('la lista de El Tornillo llega a la Consola', () => {
+  beforeEach(() => reiniciarParaPruebas());
+
+  it('importa, se revisa la cola y las ofertas aparecen en el catálogo de la Consola', async () => {
+    const buffer = readFileSync('public/ejemplos/lista-ejemplo-el-tornillo.xlsx');
+    const archivo = new File([buffer], 'lista-ejemplo-el-tornillo.xlsx');
+    const leido = await leerArchivo(archivo);
+    const local = obtenerDatos().locales.find((l) => l.nombre === 'Ferretería El Tornillo')!;
+    const mapeo = proponerMapeo(leido.encabezados, null);
+    const filas = validarFilas(leido.filas, mapeo, (await api.ofertasDelLocal(local.id)).map((o) => o.oferta));
+    await api.confirmarImportacion(local.id, archivo.name, mapeo, filas);
+    // Lo que no vino en la lista deja de llegarle a la Consola
+    const antes = (await api.obtenerCatalogoConsola()).resumen.find((r) => r.localId === local.id)!.incluidas;
+    expect((await api.obtenerCatalogoConsola()).excluidas.some((e) => e.localId === local.id && e.motivo === 'fuera_de_lista')).toBe(true);
+
+    // Las nuevas esperan revisión: todavía no le llegan a la Consola
+    const pendientes = (await api.obtenerSugerencias('pendiente')).filter((s) => s.oferta.localId === local.id && s.oferta.importacionId);
+    expect(pendientes.length).toBeGreaterThan(0);
+
+    // Se aceptan las que tienen tipo propuesto
+    const conTipo = pendientes.filter((s) => s.sugerencia.propuesta.tipoId);
+    expect(conTipo.length).toBeGreaterThan(0);
+    const { aceptadas } = await api.aceptarEnLote(conTipo.map((s) => s.sugerencia.id));
+    expect(aceptadas).toBeGreaterThan(0);
+    const despues = await api.obtenerCatalogoConsola();
+    expect(despues.resumen.find((r) => r.localId === local.id)!.incluidas).toBeGreaterThan(antes);
+  });
+});
+
+describe('datos faltantes o mal cargados: llegan igual, con aviso', () => {
+  const incluida = (c: ReturnType<typeof catalogoParaConsola>, ofertaId: number) =>
+    c.locales.flatMap((l) => l.ofertas).find((o) => o.id === `oferta-${ofertaId}`);
+
+  it('los productos con atributos obligatorios faltantes entran y quedan marcados como incompletos', () => {
+    const d = crearDatosSemilla();
+    const c = catalogoParaConsola(d);
+    const incompletas = c.conAviso.filter((x) => x.avisos.some((a) => a.tipo === 'incompleto'));
+    expect(incompletas.length).toBeGreaterThan(20);
+    for (const x of incompletas) {
+      const o = incluida(c, x.ofertaId)!;
+      expect(o).toBeTruthy();
+      expect(o.avisos!.some((a) => a.startsWith('Falta '))).toBe(true);
+    }
+    expect(c.resumen.reduce((a, r) => a + r.conAviso, 0)).toBe(c.conAviso.length);
+  });
+
+  it('un precio diez veces más caro se marca, pero la oferta le llega igual a la Consola', () => {
+    const d = crearDatosSemilla();
+    const antes = catalogoParaConsola(d);
+    const latex = antes.locales.flatMap((l) => l.ofertas).filter((o) => o.tipoId === 'latex_interior');
+    expect(latex.length).toBeGreaterThanOrEqual(4);
+    const id = Number(latex[0].id.replace('oferta-', ''));
+    d.ofertas.find((o) => o.id === id)!.precio *= 10;
+    const c = catalogoParaConsola(d);
+    const o = incluida(c, id)!;
+    expect(o).toBeTruthy();
+    expect(o.avisos!.some((a) => /veces lo habitual/.test(a))).toBe(true);
+    expect(c.conAviso.find((x) => x.ofertaId === id)!.avisos.some((a) => a.tipo === 'precio_fuera_de_rango')).toBe(true);
+  });
+
+  it('un precio muy bajo también se marca', () => {
+    const d = crearDatosSemilla();
+    const id = Number(
+      catalogoParaConsola(d)
+        .locales.flatMap((l) => l.ofertas)
+        .find((o) => o.tipoId === 'latex_interior')!
+        .id.replace('oferta-', ''),
+    );
+    d.ofertas.find((o) => o.id === id)!.precio /= 10;
+    expect(incluida(catalogoParaConsola(d), id)!.avisos!.some((a) => /mucho menos que lo habitual/.test(a))).toBe(true);
+  });
+
+  it('marca cuando el nombre que escribió el local contradice los atributos del producto', () => {
+    const d = crearDatosSemilla();
+    const o = d.ofertas.find((x) => x.productoId && /blanc/i.test(x.nombreOriginal) && catalogoParaConsola(d).locales.some((l) => l.ofertas.some((y) => y.id === `oferta-${x.id}`)))!;
+    expect(o).toBeTruthy();
+    const p = d.productos.find((x) => x.id === o.productoId)!;
+    p.atributos = { ...p.atributos, color: 'negro' };
+    const c = catalogoParaConsola(d);
+    const aviso = c.conAviso.find((x) => x.ofertaId === o.id)!.avisos.find((a) => a.tipo === 'contradice_nombre');
+    expect(aviso?.texto).toMatch(/blanco.*negro/);
+    expect(incluida(c, o.id)).toBeTruthy();
+  });
+});
+
+describe('revisar los avisos a mano', () => {
+  it('"está bien así" saca el aviso, y vuelve si el dato cambia; lo incompleto no se puede dar por bueno', async () => {
+    reiniciarParaPruebas();
+    const antes = await api.obtenerCatalogoConsola();
+    const id = Number(antes.locales.flatMap((l) => l.ofertas).find((o) => o.tipoId === 'latex_interior')!.id.replace('oferta-', ''));
+    const original = obtenerDatos().ofertas.find((o) => o.id === id)!.precio;
+    await api.actualizarOferta(id, { precio: original * 10 });
+    const conAviso = (await api.obtenerCatalogoConsola()).conAviso.find((x) => x.ofertaId === id)!;
+    const precio = conAviso.avisos.filter((a) => a.tipo === 'precio_fuera_de_rango');
+    expect(precio).toHaveLength(1);
+    await api.aceptarAvisos(id, precio.map((a) => a.texto));
+    const despues = (await api.obtenerCatalogoConsola()).conAviso.find((x) => x.ofertaId === id);
+    expect(despues?.avisos.some((a) => a.tipo === 'precio_fuera_de_rango') ?? false).toBe(false);
+    await api.actualizarOferta(id, { precio: original * 12 });
+    const otraVez = (await api.obtenerCatalogoConsola()).conAviso.find((x) => x.ofertaId === id)!;
+    expect(otraVez.avisos.some((a) => a.tipo === 'precio_fuera_de_rango')).toBe(true);
+
+    const incompleta = (await api.obtenerCatalogoConsola()).conAviso.find((x) => x.avisos.some((a) => a.tipo === 'incompleto'))!;
+    await api.aceptarAvisos(incompleta.ofertaId, incompleta.avisos.map((a) => a.texto));
+    expect((await api.obtenerCatalogoConsola()).conAviso.find((x) => x.ofertaId === incompleta.ofertaId)!.avisos.some((a) => a.tipo === 'incompleto')).toBe(true);
+  });
+});
