@@ -1,17 +1,21 @@
 // Obrix — esquema de base de datos
-// PostgreSQL (Prisma Postgres) en todos los entornos. Sin enums de Prisma:
-// los "enums" se modelan como String + constantes/Zod en src/lib.
+// PostgreSQL (Prisma Postgres) en todos los entornos. Sin enums de Prisma en la
+// parte de la app (Usuario): los roles se modelan como String + constantes en src/lib.
+// Las tablas de Obrix (prefijo obrix_) sí usan enums de PostgreSQL, tal como vienen
+// de obrix-db.
 //
-// Por ahora solo contiene lo necesario para el login. El modelo del negocio
-// (locales, productos, precios, pedidos) se diseña desde cero y se agrega acá.
+// Lo que Prisma no sabe escribir en el esquema (CHECK de precios, cantidades, GTIN, etc.)
+// está agregado a mano al final de la migración 20261216000100_obrix.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [pg_trgm]
 }
 
 model Usuario {
@@ -21,5 +25,374 @@ model Usuario {
   nombre       String
   rol          String   @default("CLIENTE") // ADMIN | COMERCIO | CLIENTE
   tokenVersion Int      @default(0) // revoca tokens/sesiones al incrementar
+  /// Local de Obrix al que pertenece un usuario COMERCIO (null para ADMIN y CLIENTE)
+  localId      Int?
   createdAt    DateTime @default(now())
+
+  local Local? @relation(fields: [localId], references: [id], onDelete: SetNull)
+
+  @@index([localId])
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Dimension {
+  conteo
+  masa
+  volumen
+  longitud
+  superficie
+
+  @@map("obrix_dimension")
+}
+
+enum TipoAtributo {
+  numero
+  texto
+  lista
+  booleano
+
+  @@map("obrix_tipo_atributo")
+}
+
+enum EstadoProducto {
+  provisorio
+  aprobado
+
+  @@map("obrix_estado_producto")
+}
+
+enum EstadoEmparejamiento {
+  pendiente
+  propuesto
+  revisado
+
+  @@map("obrix_estado_emparejamiento")
+}
+
+enum TipoSinonimo {
+  generico
+  marca_como_generico
+
+  @@map("obrix_tipo_sinonimo")
+}
+
+enum TipoSugerencia {
+  emparejamiento
+  producto_nuevo
+
+  @@map("obrix_tipo_sugerencia")
+}
+
+enum OrigenSugerencia {
+  gtin
+  texto
+  reglas
+  ia
+
+  @@map("obrix_origen_sugerencia")
+}
+
+enum EstadoSugerencia {
+  pendiente
+  aceptada
+  editada
+  rechazada
+  reemplazada
+
+  @@map("obrix_estado_sugerencia")
+}
+
+// ---------------------------------------------------------------------------
+// Unidades (códigos UN/CEFACT Rec. 20)
+// ---------------------------------------------------------------------------
+
+model Unidad {
+  /// C62, KGM, LTR...
+  codigo     String    @id
+  nombre     String
+  simbolo    String
+  dimension  Dimension
+  /// 1 de esta unidad = factorBase de la unidad base de su dimensión
+  factorBase Decimal   @map("factor_base") @db.Decimal(20, 10)
+  esBase     Boolean   @default(false) @map("es_base")
+
+  productos Producto[]
+  ofertas   Oferta[]
+
+  @@map("obrix_unidades")
+}
+
+// ---------------------------------------------------------------------------
+// Locales, marcas, categorías, atributos y tipos de la Consola
+// ---------------------------------------------------------------------------
+
+model Local {
+  id         Int      @id @default(autoincrement())
+  nombre     String
+  direccion  String   @default("")
+  localidad  String   @default("")
+  telefono   String   @default("")
+  /// Último mapeo de columnas confirmado: { campo de Obrix: nombre de la columna del archivo }
+  mapeoExcel Json?    @map("mapeo_excel")
+  /// Ubicación para la Consola (distancia al cliente). Se carga a mano.
+  lat        Float?
+  lng        Float?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ofertas          Oferta[]
+  importaciones    Importacion[]
+  productosCreados Producto[]    @relation("ProductoCreadoPorLocal")
+  /// Usuarios COMERCIO que gestionan este local
+  usuarios         Usuario[]
+
+  @@map("obrix_locales")
+}
+
+model Marca {
+  id     Int      @id @default(autoincrement())
+  nombre String   @unique
+  /// Otras formas de escribirla (fisher, black and decker...)
+  alias  String[] @default([])
+
+  productos Producto[]
+
+  @@map("obrix_marcas")
+}
+
+/// Árbol de 3 niveles: 1 rubro, 2 familia, 3 categoría.
+model Categoria {
+  id         Int     @id @default(autoincrement())
+  nombre     String
+  padreId    Int?    @map("padre_id")
+  nivel      Int     @db.SmallInt
+  etimCodigo String? @map("etim_codigo")
+  orden      Int     @default(0)
+
+  padre     Categoria?  @relation("ArbolCategorias", fields: [padreId], references: [id], onDelete: Restrict)
+  hijas     Categoria[] @relation("ArbolCategorias")
+  atributos Atributo[]
+  productos Producto[]
+  tipos     Tipo[]
+
+  @@unique([padreId, nombre])
+  @@map("obrix_categorias")
+}
+
+/// Se define en una familia o categoría y se hereda a las categorías hijas.
+model Atributo {
+  id               Int          @id @default(autoincrement())
+  categoriaId      Int          @map("categoria_id")
+  clave            String
+  nombre           String
+  tipo             TipoAtributo
+  /// Texto para mostrar: mm, W, m²/L...
+  unidad           String?
+  /// Valores permitidos si tipo = lista (vacío en los demás)
+  valores          String[]     @default([])
+  obligatorio      Boolean      @default(false)
+  filtrable        Boolean      @default(false)
+  /// Se usa para "Ver alternativas"
+  claveComparacion Boolean      @default(false) @map("clave_comparacion")
+  orden            Int          @default(0)
+
+  categoria Categoria @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+
+  @@unique([categoriaId, clave])
+  @@map("obrix_atributos")
+}
+
+/// Tipo genérico de la Consola (cemento portland, látex interior...). El id viene de la
+/// taxonomía del motor y nunca se renombra: si deja de usarse, se marca inactivo.
+model Tipo {
+  id             String  @id
+  nombre         String
+  rubro          String
+  familia        String
+  categoriaId    Int?    @map("categoria_id")
+  /// Símbolo del motor: u, kg, L, mL, m, m², m³
+  unidadBase     String  @map("unidad_base")
+  /// Lo que el tipo ya dice (hierro_8: { diametro_mm: 8 })
+  atributosFijos Json    @default("{}") @map("atributos_fijos")
+  activo         Boolean @default(true)
+
+  categoria Categoria? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  productos Producto[]
+
+  @@index([categoriaId])
+  @@map("obrix_tipos")
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo maestro
+// ---------------------------------------------------------------------------
+
+model Producto {
+  id                 Int            @id @default(autoincrement())
+  nombre             String
+  marcaId            Int?           @map("marca_id")
+  categoriaId        Int            @map("categoria_id")
+  modelo             String?
+  /// EAN/UPC (8, 12, 13 o 14 dígitos)
+  gtin               String?        @unique
+  /// Tipo de la Consola. Sin tipo, el producto no le llega a la Consola.
+  tipoId             String?        @map("tipo_id")
+  /// { clave del atributo: valor }
+  atributos          Json           @default("{}")
+  contenido          Decimal        @db.Decimal(14, 4)
+  unidadCodigo       String         @map("unidad_codigo")
+  estado             EstadoProducto @default(provisorio)
+  /// Cómo lo escriben los locales (se aprende al revisar)
+  textosAlternativos String[]       @default([]) @map("textos_alternativos")
+  /// Nombre, marca, alias, modelo, ruta de categoría y textos alternativos normalizados
+  /// (normalizarTexto de la app). Lo completa la aplicación al guardar.
+  textoBusqueda      String         @default("") @map("texto_busqueda")
+  creadoPorLocalId   Int?           @map("creado_por_local_id")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  revisadoAt         DateTime?      @map("revisado_at") @db.Timestamptz(3)
+
+  marca          Marca?    @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+  categoria      Categoria @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  tipo           Tipo?     @relation(fields: [tipoId], references: [id], onDelete: SetNull)
+  unidad         Unidad    @relation(fields: [unidadCodigo], references: [codigo], onDelete: Restrict)
+  creadoPorLocal Local?    @relation("ProductoCreadoPorLocal", fields: [creadoPorLocalId], references: [id], onDelete: SetNull)
+  ofertas        Oferta[]
+
+  @@index([categoriaId])
+  @@index([marcaId])
+  @@index([tipoId])
+  @@index([estado])
+  @@index([textoBusqueda(ops: raw("gin_trgm_ops"))], type: Gin, map: "obrix_productos_texto_trgm")
+  @@index([atributos(ops: JsonbPathOps)], type: Gin, map: "obrix_productos_atributos_gin")
+  @@map("obrix_productos")
+}
+
+// ---------------------------------------------------------------------------
+// Lo que publica cada local
+// ---------------------------------------------------------------------------
+
+model Importacion {
+  id                  Int      @id @default(autoincrement())
+  localId             Int      @map("local_id")
+  archivoNombre       String   @map("archivo_nombre")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  filasTotales        Int      @default(0) @map("filas_totales")
+  filasValidas        Int      @default(0) @map("filas_validas")
+  filasAdvertencia    Int      @default(0) @map("filas_advertencia")
+  filasError          Int      @default(0) @map("filas_error")
+  ofertasNuevas       Int      @default(0) @map("ofertas_nuevas")
+  ofertasActualizadas Int      @default(0) @map("ofertas_actualizadas")
+  ofertasNoIncluidas  Int      @default(0) @map("ofertas_no_incluidas")
+  /// Mapeo de columnas usado en esta importación
+  mapeo               Json     @default("{}")
+
+  local   Local             @relation(fields: [localId], references: [id], onDelete: Cascade)
+  filas   FilaImportacion[]
+  ofertas Oferta[]
+
+  @@index([localId, createdAt])
+  @@map("obrix_importaciones")
+}
+
+model Oferta {
+  id                   Int                  @id @default(autoincrement())
+  localId              Int                  @map("local_id")
+  /// Producto del catálogo maestro. null mientras espera revisión.
+  productoId           Int?                 @map("producto_id")
+  codigoLocal          String               @map("codigo_local")
+  nombreOriginal       String               @map("nombre_original")
+  marcaTexto           String?              @map("marca_texto")
+  gtin                 String?
+  presentacion         String?
+  descripcion          String?
+  categoriaTexto       String?              @map("categoria_texto")
+  /// ARS con IVA incluido
+  precio               Decimal              @db.Decimal(14, 2)
+  precioAnterior       Decimal?             @map("precio_anterior") @db.Decimal(14, 2)
+  cantidad             Decimal              @db.Decimal(14, 4)
+  unidadCodigo         String               @map("unidad_codigo")
+  /// precio / (cantidad × factorBase de la unidad). Lo calcula la aplicación al guardar.
+  precioUnidadBase     Decimal              @map("precio_unidad_base") @db.Decimal(18, 6)
+  /// true: hay; false: no hay; null: el local no lo dijo (la Consola lo acepta con aviso)
+  stock                Boolean?
+  /// Textos de avisos que alguien revisó y dio por buenos (si el dato cambia, el aviso vuelve)
+  avisosAceptados      String[]             @default([]) @map("avisos_aceptados")
+  estadoEmparejamiento EstadoEmparejamiento @default(pendiente) @map("estado_emparejamiento")
+  enUltimaLista        Boolean              @default(true) @map("en_ultima_lista")
+  importacionId        Int?                 @map("importacion_id")
+  actualizadoAt        DateTime             @default(now()) @map("actualizado_at") @db.Timestamptz(3)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  local       Local             @relation(fields: [localId], references: [id], onDelete: Cascade)
+  producto    Producto?         @relation(fields: [productoId], references: [id], onDelete: SetNull)
+  unidad      Unidad            @relation(fields: [unidadCodigo], references: [codigo], onDelete: Restrict)
+  importacion Importacion?      @relation(fields: [importacionId], references: [id], onDelete: SetNull)
+  filas       FilaImportacion[]
+  sugerencias Sugerencia[]
+
+  @@unique([localId, codigoLocal])
+  @@index([productoId, enUltimaLista])
+  @@index([gtin])
+  @@index([importacionId])
+  @@index([estadoEmparejamiento])
+  @@map("obrix_ofertas")
+}
+
+model FilaImportacion {
+  id            Int  @id @default(autoincrement())
+  importacionId Int  @map("importacion_id")
+  numeroFila    Int  @map("numero_fila")
+  /// La fila tal como vino: { columna del archivo: texto }
+  datos         Json
+  /// [{ columna, mensaje }]
+  errores       Json @default("[]")
+  /// [{ columna, mensaje }]
+  advertencias  Json @default("[]")
+  ofertaId      Int? @map("oferta_id")
+
+  importacion Importacion @relation(fields: [importacionId], references: [id], onDelete: Cascade)
+  oferta      Oferta?     @relation(fields: [ofertaId], references: [id], onDelete: SetNull)
+
+  @@index([importacionId, numeroFila])
+  @@index([ofertaId])
+  @@map("obrix_filas_importacion")
+}
+
+// ---------------------------------------------------------------------------
+// Búsqueda y revisión
+// ---------------------------------------------------------------------------
+
+model Sinonimo {
+  id        Int          @id @default(autoincrement())
+  termino   String       @unique
+  equivaleA String       @map("equivale_a")
+  tipo      TipoSinonimo @default(generico)
+
+  @@map("obrix_sinonimos")
+}
+
+/// Cola de revisión: nada cambia solo, una persona acepta, corrige o rechaza.
+model Sugerencia {
+  id          Int              @id @default(autoincrement())
+  ofertaId    Int              @map("oferta_id")
+  tipo        TipoSugerencia
+  origen      OrigenSugerencia
+  /// { productoId, candidatos[{ productoId, similitud }], categoriaId, marcaId, atributos{},
+  ///   nombre, tipoId, tipoConfianza, cantidad, unidadCodigo }
+  propuesta   Json
+  /// 0 a 1
+  confianza   Float
+  motivo      String           @default("")
+  estado      EstadoSugerencia @default(pendiente)
+  revisadoPor String?          @map("revisado_por")
+  revisadoAt  DateTime?        @map("revisado_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  oferta Oferta @relation(fields: [ofertaId], references: [id], onDelete: Cascade)
+
+  @@index([estado, ofertaId])
+  @@index([ofertaId])
+  @@map("obrix_sugerencias")
 }
