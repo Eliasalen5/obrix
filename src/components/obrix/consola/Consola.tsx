@@ -5,6 +5,7 @@ import { Alert } from "antd";
 import { obrixLecturaApi } from "@/lib/api/obrixLecturaClient";
 import { useConsulta } from "../useConsulta";
 import { montarConsola } from "./montarConsola";
+import "./consola.css";
 
 /** El asistente de Obrix: chat con la IA + lista de compra por local, armado con el catálogo revisado. */
 export default function Consola() {
@@ -19,7 +20,15 @@ export default function Consola() {
   if (error) return <Alert type="error" showIcon message="No se pudo cargar el catálogo para el asistente." description={error} />;
   return (
     <>
-      {cargando && !catalogo && <p className="obx-sec" style={{ padding: 16 }}>Cargando el asistente…</p>}
+      {cargando && !catalogo && (
+        <div className="consola-esqueleto" role="status" aria-label="Cargando el asistente">
+          <div className="e-bar" />
+          <div className="e-msg" />
+          <div className="e-msg b" />
+          <div className="e-chips"><span /><span /><span /></div>
+          <div className="e-pie" />
+        </div>
+      )}
       <div ref={raiz} />
     </>
   );

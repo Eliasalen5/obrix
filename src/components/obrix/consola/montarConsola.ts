@@ -56,7 +56,7 @@ const iaDelServidor = {
 };
 
 /** La sesión sigue viva mientras el catálogo no cambie: se puede ir a otra pantalla y volver. */
-let guardada: { firma: string; F: any } | null = null;
+let guardada: { firma: string; F: any; escritos: Set<string> } | null = null;
 
 function firmaCatalogo(c: CatalogoConsola): string {
   return c.locales
@@ -109,9 +109,14 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
   if (!guardada || guardada.firma !== firma) {
     ultimoEventoLogueado = 0;
     const F = O.flujoV2.crear({ sample: async () => iaDelServidor, locales: LOCALES, alCambiar: (sesion: any) => avisar(sesion) });
-    guardada = { firma, F };
+    guardada = { firma, F, escritos: new Set() };
   }
-  const { F } = guardada;
+  const { F, escritos } = guardada;
+  const vistos = new Set<string>(); // lo que ya se pintó en esta vista (para animar solo lo nuevo)
+  const sinMovimiento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let tipeo: { key: string; n: number } | null = null;
+  let reloj: ReturnType<typeof setInterval> | null = null;
+  let relojKey = '';
   const S = F.sesion;
 
   /* ───────── Vista del cliente ───────── */
@@ -139,11 +144,39 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
       (v.sinElegir.length ? `<p class="nota" style="margin-top:8px">No incluido: ${esc(v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`).join('; '))}</p>` : '')
     );
   }
+  /** Cada mensaje de la IA se "escribe" una sola vez; mientras se escribe, lo que sigue espera. */
   function pintarCliente() {
-    const t = S.turnos.filter(([r]: any) => r !== 'nota').map(([r, x]: any) => `<div class="m ${r === 'hola' ? 'ia' : r}">${esc(x)}</div>`);
+    const t: string[] = [];
+    let bloquear = false;
+    const nuevo = (key: string) => {
+      const n = !vistos.has(key);
+      vistos.add(key);
+      return n ? ' nuevo' : '';
+    };
+    const burbuja = (cls: string, texto: string, key: string) => {
+      if (bloquear) return;
+      const delIA = cls.startsWith('ia');
+      if (delIA && !escritos.has(key)) {
+        if (sinMovimiento) escritos.add(key);
+        else {
+          if (!tipeo || tipeo.key !== key) tipeo = { key, n: 0 };
+          bloquear = true;
+          t.push(`<div class="m ${cls} escribiendo" data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, tipeo.n))}</span><span class="cursor" aria-hidden="true"></span></div>`);
+          iniciarTipeo(key, texto);
+          return;
+        }
+      }
+      t.push(`<div class="m ${cls}${nuevo(key)}">${esc(texto)}</div>`);
+    };
+    const bloque = (html: string, key: string) => {
+      if (!bloquear) t.push(html.replace('class="m ', `class="m${nuevo(key)} `));
+    };
+    S.turnos
+      .filter(([r]: any) => r !== 'nota')
+      .forEach(([r, x]: any, idx: number) => burbuja(r === 'hola' ? 'ia' : r, x, `${idx}:${r}:${x}`));
     if (S.fase === 'ubicacion' && !S.ocupado) {
       const err = S.e4.error ? `<p style="color:var(--bad)">${esc(S.e4.error)}</p>${S.ubicacion ? `<button class="prim" type="button" data-id="reint">Reintentar</button>` : ''}` : '';
-      t.push(`<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p>Para decirte dónde te conviene comprar, ¿dónde estás?</p>${err}
+      bloque(`<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p>Para decirte dónde te conviene comprar, ¿dónde estás?</p>${err}
         <label class="campo">Barrio<select data-id="barrio"><option value="">Elegí tu barrio…</option>${Object.keys(BARRIOS)
           .map((b) => `<option${S.ubicacion && S.ubicacion.etiqueta === b ? ' selected' : ''}>${esc(b)}</option>`)
           .join('')}</select></label>
@@ -151,30 +184,34 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
         <label class="campo">Coordenadas (por ejemplo, copiadas de un mapa)<input data-id="coords" inputmode="decimal" placeholder="-34.588, -58.430"></label>
         <label class="campo">¿Algo que prefieras? (opcional)<input data-id="pref" placeholder="lo más cerca, todo en un lugar, no tengo auto…" value="${esc(S.preferencia)}"></label>
         <p data-id="uerr" style="color:var(--bad);margin:8px 0 0"></p>
-        <div style="margin-top:10px"><button class="prim" type="button" data-id="ubicar">Ver dónde comprar</button></div></div>`);
+        <div style="margin-top:10px"><button class="prim" type="button" data-id="ubicar">Ver dónde comprar</button></div></div>`, 'ubicacion');
     }
     const v = F.vista();
     if (v && S.fase === 'recomendado') {
-      t.push(`<div class="m ia">${esc(v.mensaje)}</div>`);
-      t.push(
+      burbuja('ia', v.mensaje, `rec:${v.mensaje}`);
+      bloque(
         `<div class="m ia tarjeta">${v.usada != null ? `<div class="usando"><span>Viendo: <b>${esc(v.altTitulo || 'otra opción')}</b></span><button class="ghost" type="button" data-alt="">Volver a la recomendación</button></div>` : ''}${listaHTML(v)}` +
           v.alternativas
             .filter((a: any) => a.i !== v.usada)
             .map((a: any) => `<div class="alt">${a.titulo ? `<b>${esc(a.titulo)}</b>` : ''}<p>${esc(a.texto)}</p><button class="ghost" type="button" data-alt="${a.i}">Usar esta</button></div>`)
             .join('') +
           `</div>`,
+        'tarjeta',
       );
-      if (S.e4.error) t.push(`<div class="m sis">${esc(S.e4.error)}</div>`);
+      if (S.e4.error && !bloquear) t.push(`<div class="m sis">${esc(S.e4.error)}</div>`);
     }
-    if (S.ocupado) t.push(`<div class="m pensando">${S.fase === 'recomendando' ? 'Buscando la mejor opción…' : 'Pensando…'}</div>`);
+    if (S.ocupado) t.push(`<div class="m ia pensando" role="status"><span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span><span class="etiqueta">${S.fase === 'recomendando' ? 'Buscando la mejor opción…' : 'Pensando…'}</span></div>`);
     $('msgs').innerHTML = t.join('');
-    $('msgs').scrollTop = $('msgs').scrollHeight;
-    const ops = S.ocupado || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
+    $('msgs').scrollTo({ top: $('msgs').scrollHeight, behavior: sinMovimiento ? 'auto' : 'smooth' });
+    const ops = S.ocupado || bloquear || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
     $('chips').innerHTML = ops.map((o: string) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
     $('txt').placeholder =
       S.fase === 'recomendado' ? '¿Querés otra cosa?' : S.turnos.length <= 1 ? 'Contá qué querés hacer. Ej: quiero hacer una parrilla de 1,5 m en el fondo, con ladrillo y cemento.' : 'Escribí tu respuesta…';
     $('enviar').textContent = S.turnos.length <= 1 && S.fase === 'charla' ? 'Calcular materiales' : 'Enviar';
-    $('txt').disabled = $('enviar').disabled = S.ocupado;
+    $('txt').disabled = S.ocupado;
+    $('enviar').disabled = S.ocupado || !$('txt').value.trim();
+    $('form').setAttribute('aria-busy', String(S.ocupado));
+    if (!S.ocupado && !bloquear && S.fase !== 'ubicacion' && document.activeElement === document.body) $('txt').focus({ preventScroll: true });
     if ($('ubicar')) {
       $('ubicar').onclick = () => {
         const b = $('barrio').value,
@@ -196,14 +233,48 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
     if ($('reint')) $('reint').onclick = () => F.reintentar();
   }
 
+  function iniciarTipeo(key: string, texto: string) {
+    if (reloj && relojKey === key) return;
+    detenerTipeo();
+    relojKey = key;
+    const paso = Math.max(1, Math.ceil(texto.length / 140)); // un mensaje largo no tarda más de ~3 s
+    reloj = setInterval(() => {
+      if (!vivo || !tipeo || tipeo.key !== key) return detenerTipeo();
+      tipeo.n = Math.min(texto.length, tipeo.n + paso);
+      const el = $('msgs').querySelector('[data-tipeo]') as HTMLElement | null;
+      if (el) {
+        const tx = el.querySelector('[data-t]');
+        if (tx) tx.textContent = texto.slice(0, tipeo.n);
+        $('msgs').scrollTop = $('msgs').scrollHeight;
+      }
+      if (tipeo.n >= texto.length) {
+        escritos.add(key);
+        tipeo = null;
+        detenerTipeo();
+        pintarCliente();
+      }
+    }, 18);
+  }
+  function detenerTipeo() {
+    if (reloj) clearInterval(reloj);
+    reloj = null;
+  }
+
   /* ───────── Eventos ───────── */
   $('form').addEventListener('submit', (ev: Event) => {
     ev.preventDefault();
     const t = $('txt').value;
     if (!t.trim()) return;
     $('txt').value = '';
+    ajustarAlto();
     F.enviar(t);
   });
+  const ajustarAlto = () => {
+    $('txt').style.height = 'auto';
+    $('txt').style.height = Math.min($('txt').scrollHeight, 160) + 'px';
+    $('enviar').disabled = S.ocupado || !$('txt').value.trim();
+  };
+  $('txt').addEventListener('input', ajustarAlto);
   $('txt').addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' && !ev.shiftKey) {
       ev.preventDefault();
@@ -220,12 +291,17 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
   });
   $('nueva').addEventListener('click', () => {
     F.nueva();
+    escritos.clear();
+    vistos.clear();
+    tipeo = null;
+    detenerTipeo();
     $('txt').focus();
   });
   avisar = repintar;
   pintarCliente();
   return () => {
     vivo = false;
+    detenerTipeo();
     if (avisar === repintar) avisar = () => {};
     raiz.innerHTML = '';
     raiz.classList.remove('consola');
