@@ -55,6 +55,10 @@ export async function requireObrixLocal(localIdPedido?: number | null): Promise<
     if (acceso.localId == null) {
       return { ok: false, status: 403, error: "Tu usuario todavía no tiene un local asignado" };
     }
+    const local = await prisma.local.findUnique({ where: { id: acceso.localId }, select: { estado: true } });
+    if (!local) return { ok: false, status: 403, error: "Tu usuario todavía no tiene un local asignado" };
+    if (local.estado === "pendiente") return { ok: false, status: 403, error: "Tu comercio está pendiente de aprobación" };
+    if (local.estado !== "activo") return { ok: false, status: 403, error: "Tu comercio está suspendido. Contactá a Obrix." };
     return { ...acceso, localId: acceso.localId };
   }
 

@@ -164,3 +164,30 @@ export type ActualizacionSolicitudAltaComercioInput = z.infer<
   typeof actualizacionSolicitudAltaComercioSchema
 >;
 export type RechazarSolicitudAltaInput = z.infer<typeof rechazarSolicitudAltaSchema>;
+
+/** Alta de comercio: los datos del titular (usuario) y los del local, en un solo envío. */
+export const registroComercioSchema = z
+  .object({
+    nombre: z.string().trim().min(2, "Nombre del titular requerido (mínimo 2 caracteres)").max(120),
+    email: emailSchema,
+    telefono: z.string().trim().min(6, "Teléfono requerido").max(40, "Máximo 40 caracteres"),
+    password: z.string().min(8, "Mínimo 8 caracteres"),
+    confirmPassword: z.string().min(8, "Mínimo 8 caracteres"),
+    nombreLocal: z.string().trim().min(2, "Nombre del comercio requerido (mínimo 2 caracteres)").max(120, "Máximo 120 caracteres"),
+    razonSocial: z.string().trim().max(160, "Máximo 160 caracteres").optional().or(z.literal("")),
+    cuit: z
+      .string()
+      .trim()
+      .regex(/^(\d{2}-\d{8}-\d{1}|\d{11})$/, "CUIT inválido (00-00000000-0 o 11 números)")
+      .optional()
+      .or(z.literal("")),
+    direccion: z.string().trim().min(5, "Dirección requerida (mínimo 5 caracteres)").max(200),
+    localidad: z.string().trim().min(2, "Localidad requerida").max(80),
+    telefonoLocal: z.string().trim().max(40, "Máximo 40 caracteres").optional().or(z.literal("")),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Las contraseñas no coinciden",
+    path: ["confirmPassword"],
+  });
+
+export type RegistroComercioInput = z.infer<typeof registroComercioSchema>;

@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const resolveIdentity = vi.fn();
 const findUnique = vi.fn();
+const localFindUnique = vi.fn();
 
 vi.mock("@/lib/auth/token", () => ({ resolveIdentity: () => resolveIdentity() }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { usuario: { findUnique: (a: unknown) => findUnique(a) } },
+  prisma: { usuario: { findUnique: (a: unknown) => findUnique(a) }, local: { findUnique: (a: unknown) => localFindUnique(a) } },
 }));
 
 import { requireObrixAdmin, requireObrixLocal, respuestaDeErrorObrix } from "@/lib/obrix/servidor/permisos";
@@ -14,6 +15,8 @@ import { ErrorDeDatos } from "@/lib/obrix/servidor/api";
 beforeEach(() => {
   resolveIdentity.mockReset();
   findUnique.mockReset();
+  localFindUnique.mockReset();
+  localFindUnique.mockResolvedValue({ estado: "activo" });
 });
 
 describe("requireObrixAdmin", () => {
@@ -47,6 +50,25 @@ describe("requireObrixLocal", () => {
     findUnique.mockResolvedValue({ nombre: "Comercio", localId: 3 });
     const r = await requireObrixLocal(99);
     expect(r).toMatchObject({ ok: true, localId: 3 });
+  });
+
+  it("COMERCIO con el local pendiente o suspendido: 403, aunque el navegador mande otro local", async () => {
+    resolveIdentity.mockResolvedValue({ userId: "u2", role: "COMERCIO" });
+    findUnique.mockResolvedValue({ nombre: "Comercio", localId: 3 });
+    for (const estado of ["pendiente", "suspendido"]) {
+      localFindUnique.mockResolvedValue({ estado });
+      const r = await requireObrixLocal(99);
+      expect(r).toMatchObject({ ok: false, status: 403 });
+    }
+    localFindUnique.mockResolvedValue({ estado: "pendiente" });
+    expect(await requireObrixLocal()).toMatchObject({ error: "Tu comercio está pendiente de aprobación" });
+  });
+
+  it("ADMIN trabaja con un local aunque esté pendiente", async () => {
+    resolveIdentity.mockResolvedValue({ userId: "u1", role: "ADMIN" });
+    findUnique.mockResolvedValue({ nombre: "Admin", localId: null });
+    localFindUnique.mockResolvedValue({ estado: "pendiente" });
+    expect(await requireObrixLocal(5)).toMatchObject({ ok: true, localId: 5 });
   });
 
   it("COMERCIO sin local asignado: 403", async () => {

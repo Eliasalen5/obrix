@@ -138,14 +138,9 @@ export default function IngresarForm() {
         </p>
         <p>
           ¿Sos comercio?{" "}
-          <span
-            role="link"
-            aria-disabled="true"
-            title="Próximamente"
-            className="cursor-not-allowed text-blue-600 opacity-60"
-          >
-            Solicitar alta
-          </span>
+          <a className="text-blue-600 hover:underline" href="/registro/comercio">
+            Registrá tu comercio
+          </a>
         </p>
       </div>
     </main>

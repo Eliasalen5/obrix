@@ -441,9 +441,12 @@ export default function NavBar() {
                       >
                         Crear cuenta cliente
                       </Link>
-                      <EnlaceInactivo className="rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black">
+                      <Link
+                        href="/registro/comercio"
+                        className="rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"
+                      >
                         Sumar mi comercio
-                      </EnlaceInactivo>
+                      </Link>
                     </nav>
                   )}
                 </div>
@@ -678,9 +681,12 @@ export default function NavBar() {
                     >
                       Crear cuenta cliente
                     </Link>
-                    <EnlaceInactivo className="rounded-full border border-neutral-300 px-4 py-2 text-center text-sm font-medium">
+                    <Link
+                      href="/registro/comercio"
+                      className="rounded-full border border-neutral-300 px-4 py-2 text-center text-sm font-medium"
+                    >
                       Sumar mi comercio
-                    </EnlaceInactivo>
+                    </Link>
                   </div>
                 )}
               </div>

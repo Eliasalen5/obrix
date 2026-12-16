@@ -28,7 +28,9 @@ const { resolveIdentity, findUnique, api, datos, escribirObrix, leerObrix } = vi
 }));
 
 vi.mock("@/lib/auth/token", () => ({ resolveIdentity: () => resolveIdentity() }));
-vi.mock("@/lib/prisma", () => ({ prisma: { usuario: { findUnique: (a: unknown) => findUnique(a) } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { usuario: { findUnique: (a: unknown) => findUnique(a) }, local: { findUnique: async () => ({ estado: "activo" }) } },
+}));
 vi.mock("@/lib/obrix/servidor/contexto", () => ({ obtenerDatos: () => datos }));
 vi.mock("@/lib/obrix/servidor/persistencia", () => ({
   leerObrix: (fn: () => Promise<unknown>, o: unknown) => leerObrix(fn, o),

@@ -246,3 +246,6 @@ export const cargarPruebasSchema = z.object({
 
 /** Pedido a la IA de la Consola: el prompt que arma el motor (conversación + catálogo del tema). */
 export const consolaIaSchema = z.object({ prompt: z.string().min(1).max(60_000) });
+
+export const ESTADOS_LOCAL = ["pendiente", "activo", "suspendido"] as const;
+export const estadoLocalSchema = z.object({ estado: z.enum(ESTADOS_LOCAL) });

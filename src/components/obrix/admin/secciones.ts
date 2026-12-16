@@ -1,4 +1,5 @@
 export const SECCIONES_ADMIN = [
+  { href: "/dashboard/locales", titulo: "Locales", texto: "Comercios registrados: aprobar los nuevos, activar o suspender." },
   { href: "/dashboard/revision", titulo: "Cola de revisión", texto: "Propuestas de emparejamiento que esperan una decisión." },
   { href: "/dashboard/catalogo", titulo: "Catálogo", texto: "Productos del catálogo maestro: buscar, editar, aprobar." },
   { href: "/dashboard/categorias", titulo: "Categorías y atributos", texto: "El árbol de categorías y los atributos de cada una." },

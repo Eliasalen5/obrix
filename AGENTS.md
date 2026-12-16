@@ -47,7 +47,8 @@ errores + `npm run build` OK.
 ## Seguridad (obligatoria — ver `PROMPT.md` para el detalle)
 1. Autorización por rol EN CADA RUTA: `apiAuth`/`decideAccess` en API y guards de
    layout en UI. Nunca confiar solo en el front.
-2. `comercioId`/`clienteId` SIEMPRE se derivan de la sesión
+2. Alta de comercio: `POST /api/v1/auth/registro-comercio` crea el `Local` (estado `pendiente`) y su usuario COMERCIO en una transacción; hasta que el admin lo active (`/dashboard/locales`), `requireObrixLocal` responde 403 y `/comercio` muestra el aviso.
+   `comercioId`/`clienteId` SIEMPRE se derivan de la sesión
    (`requireComercioApi` → `access.comercioId`, `access.userId`), nunca del
    body/query. `requireComercioApi` además exige que el comercio esté activo.
 3. Validar TODA entrada con Zod antes de tocar la DB. Prisma parametrizado,

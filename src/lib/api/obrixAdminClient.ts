@@ -38,6 +38,20 @@ export interface AtributosDeCategoria {
   todos: Atributo[];
 }
 
+export interface LocalAdmin {
+  id: number;
+  nombre: string;
+  razonSocial: string;
+  cuit: string;
+  direccion: string;
+  localidad: string;
+  telefono: string;
+  estado: "pendiente" | "activo" | "suspendido";
+  createdAt: string;
+  ofertas: number;
+  usuarios: Array<{ nombre: string; email: string; telefono: string }>;
+}
+
 const BASE = "/api/v1/obrix/admin";
 const json = (method: string, body: unknown): RequestInit => ({
   method,
@@ -81,6 +95,11 @@ export const obrixAdminApi = {
   guardarProducto: (id: Id | null, datos: DatosProducto) =>
     request<Producto>(id ? `${BASE}/productos/${id}` : `${BASE}/productos`, json(id ? "PUT" : "POST", datos)),
   eliminarProducto: (id: Id) => borrar(`${BASE}/productos/${id}`),
+
+  // Locales (altas de comercio)
+  obtenerLocales: () => request<LocalAdmin[]>(`${BASE}/locales`),
+  actualizarEstadoLocal: (id: number, estado: LocalAdmin["estado"]) =>
+    request<{ id: number; nombre: string; estado: string }>(`${BASE}/locales/${id}`, json("PUT", { estado })),
 
   // Tipos de la Consola
   obtenerTipos: () => request<TipoListado[]>(`${BASE}/tipos`),
