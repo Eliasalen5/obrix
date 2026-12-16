@@ -27,6 +27,7 @@ model Usuario {
   tokenVersion Int      @default(0) // revoca tokens/sesiones al incrementar
   /// Local de Obrix al que pertenece un usuario COMERCIO (null para ADMIN y CLIENTE)
   localId      Int?
+  telefono     String   @default("")
   createdAt    DateTime @default(now())
 
   local Local? @relation(fields: [localId], references: [id], onDelete: SetNull)
@@ -130,17 +131,21 @@ model Unidad {
 // ---------------------------------------------------------------------------
 
 model Local {
-  id         Int      @id @default(autoincrement())
-  nombre     String
-  direccion  String   @default("")
-  localidad  String   @default("")
-  telefono   String   @default("")
+  id          Int      @id @default(autoincrement())
+  nombre      String
+  direccion   String   @default("")
+  localidad   String   @default("")
+  telefono    String   @default("")
+  /// pendiente (recién registrado, espera al admin) | activo | suspendido. Solo un local activo carga productos.
+  estado      String   @default("pendiente")
+  cuit        String   @default("")
+  razonSocial String   @default("") @map("razon_social")
   /// Último mapeo de columnas confirmado: { campo de Obrix: nombre de la columna del archivo }
-  mapeoExcel Json?    @map("mapeo_excel")
+  mapeoExcel  Json?    @map("mapeo_excel")
   /// Ubicación para la Consola (distancia al cliente). Se carga a mano.
-  lat        Float?
-  lng        Float?
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lat         Float?
+  lng         Float?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   ofertas          Oferta[]
   importaciones    Importacion[]
