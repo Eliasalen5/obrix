@@ -34,6 +34,7 @@
 }
 .consola :focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
 .consola .pane { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 8px; }
+.consola .msgs:first-child { padding-top: 10px; }
 .consola .bar { display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--gris); border-radius: 12px; }
 .consola .bar h2 { font-size: 14px; font-weight: 600; margin-right: auto; padding: 8px 14px; border-radius: 8px; background: var(--negro); color: #fff; }
 .consola .ghost { background: transparent; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; color: #525252; }
@@ -80,7 +81,7 @@
 .consola form textarea { display: block; width: 100%; resize: none; border: 0; border-radius: 12px; background: transparent; padding: 14px 12px 8px; font-size: 17px; line-height: 1.4; }
 .consola form textarea::placeholder { color: #a3a3a3; }
 .consola form textarea:focus-visible { outline: none; }
-.consola .pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px 2px 12px; flex-wrap: wrap; }
+.consola .pie { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 4px 2px 12px; flex-wrap: wrap; }
 .consola .pie p { margin: 0; font-size: 12.5px; color: var(--sub); flex: 1 1 220px; }
 @media (max-width: 520px) { .consola .pie .prim { width: 100%; } }
 

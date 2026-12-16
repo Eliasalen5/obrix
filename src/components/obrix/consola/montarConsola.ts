@@ -13,16 +13,11 @@ const num = (x: number) => (Math.round(x * 100) / 100).toLocaleString('es-AR');
 
 const HTML = `
 <section class="pane cliente" aria-label="Asistente de Obrix">
-  <div class="bar">
-    <h2>Asistente de Obrix</h2>
-    <button class="ghost" type="button" data-id="nueva">Nueva consulta</button>
-  </div>
   <div class="msgs" data-id="msgs" aria-live="polite"></div>
   <div class="chips" data-id="chips"></div>
   <form data-id="form">
     <textarea data-id="txt" rows="2" aria-label="Mensaje"></textarea>
     <div class="pie">
-      <p>Detallá medidas, cantidad y tipo de ambiente: la IA arma la lista de materiales y compara precios.</p>
       <button class="prim" data-id="enviar">Calcular materiales</button>
     </div>
   </form>
@@ -288,14 +283,6 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
   $('msgs').addEventListener('click', (ev: any) => {
     const b = ev.target.closest('[data-alt]');
     if (b) F.usarAlternativa(b.dataset.alt === '' ? null : b.dataset.alt);
-  });
-  $('nueva').addEventListener('click', () => {
-    F.nueva();
-    escritos.clear();
-    vistos.clear();
-    tipeo = null;
-    detenerTipeo();
-    $('txt').focus();
   });
   avisar = repintar;
   pintarCliente();

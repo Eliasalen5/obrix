@@ -41,6 +41,9 @@ export default function HeroAsistente() {
             <div className="rounded-2xl border border-neutral-200 bg-obrix-white shadow-[0_24px_70px_-40px_rgba(23,23,23,0.45)] ring-1 ring-black/5">
               <Consola />
             </div>
+            <p className="mt-3 text-center text-sm text-white">
+              Detallá medidas, cantidad y tipo de ambiente: la IA arma la lista de materiales y compara precios.
+            </p>
           </div>
         </div>
       </div>
