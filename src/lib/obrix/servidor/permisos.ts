@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveIdentity } from "@/lib/auth/token";
 import { decideAccess } from "@/lib/auth/access";
 import { ROLES, type Role } from "@/lib/auth/constants";
-import { jsonError } from "@/lib/api/http";
+import { jsonError, prismaErrorCode, prismaErrorResponse } from "@/lib/api/http";
 import { ErrorDeDatos } from "./api";
 
 export type AccesoObrix =
@@ -67,5 +67,7 @@ export async function requireObrixLocal(localIdPedido?: number | null): Promise<
 /** Traduce los errores de las reglas de Obrix a respuestas HTTP. */
 export function respuestaDeErrorObrix(error: unknown): Response {
   if (error instanceof ErrorDeDatos) return jsonError(400, error.message);
+  // Choques con las reglas de la base (valor repetido, referencia inexistente, etc.)
+  if (prismaErrorCode(error)) return prismaErrorResponse(error);
   return jsonError(500, "Error interno del servidor");
 }
