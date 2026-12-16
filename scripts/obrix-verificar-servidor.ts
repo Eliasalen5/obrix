@@ -12,6 +12,19 @@ let fallas = 0;
 const ok = (c: boolean, t: string) => { console.log(`${c ? "OK   " : "FALLA"} ${t}`); if (!c) fallas++; };
 
 async function main() {
+  // La oferta que se modifica a propósito: se restaura SIEMPRE, aunque una verificación falle a mitad de camino.
+  const original = await prisma.oferta.findFirstOrThrow({ orderBy: { id: "asc" } });
+  try {
+    await verificar();
+  } finally {
+    await prisma.oferta.update({ where: { id: original.id }, data: { precio: original.precio, precioAnterior: original.precioAnterior, precioUnidadBase: original.precioUnidadBase, stock: original.stock, actualizadoAt: original.actualizadoAt } });
+  }
+  console.log(fallas ? `\n${fallas} FALLAS` : "\nTodo bien (datos restaurados)");
+  await prisma.$disconnect();
+  process.exit(fallas ? 1 : 0);
+}
+
+async function verificar() {
   // 1. lectura con las reglas de siempre
   const r = await leerObrix(() => api.buscar({ texto: "tarugo 8" }));
   ok(r.resultados.length > 0 && /tarugo/i.test(r.resultados[0].producto.nombre), `buscar "tarugo 8": ${r.resultados[0]?.producto.nombre}`);
@@ -89,8 +102,5 @@ async function main() {
 
   // restaurar la oferta original
   await prisma.oferta.update({ where: { id: orig.id }, data: { precio: orig.precio, precioAnterior: orig.precioAnterior, precioUnidadBase: orig.precioUnidadBase, actualizadoAt: orig.actualizadoAt } });
-  console.log(fallas ? `\n${fallas} FALLAS` : "\nTodo bien (datos restaurados)");
-  await prisma.$disconnect();
-  process.exit(fallas ? 1 : 0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
