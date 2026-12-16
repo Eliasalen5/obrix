@@ -243,3 +243,6 @@ export const cargarPruebasSchema = z.object({
   /** Líneas propias: "nombre; precio; marca; código de barras; cantidad; unidad; categoría". */
   propias: z.string().max(20_000).default(""),
 });
+
+/** Pedido a la IA de la Consola: el prompt que arma el motor (conversación + catálogo del tema). */
+export const consolaIaSchema = z.object({ prompt: z.string().min(1).max(60_000) });

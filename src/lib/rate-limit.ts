@@ -258,6 +258,20 @@ export const obrixLecturaRateLimiter = createRateLimiter({
   onStoreError: "allow",
 });
 
+/** La IA de la Consola: por IP, estricto porque cada llamada usa el modelo. Si el store falla, no deja pasar. */
+export function resolveObrixConsolaIaLimitPerMin(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.OBRIX_IA_LIMIT_PER_MIN);
+  if (!Number.isFinite(raw) || raw <= 0) return 8;
+  return Math.floor(raw);
+}
+
+export const obrixConsolaIaRateLimiter = createRateLimiter({
+  limit: resolveObrixConsolaIaLimitPerMin(),
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  prefix: "obrix:rl:consola-ia",
+  onStoreError: "deny",
+});
+
 /**
  * Limiter para intentos de login (credenciales). Clave por email normalizado:
  * mitiga fuerza bruta / credential stuffing contra una cuenta. Límite más

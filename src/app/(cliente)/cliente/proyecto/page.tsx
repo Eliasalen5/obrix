@@ -1,15 +1,15 @@
-import ProyectoWizard from "./ProyectoWizard";
+import type { Metadata } from "next";
+import PaginaObrix from "@/components/obrix/PaginaObrix";
+import Consola from "@/components/obrix/consola/Consola";
+
+export const metadata: Metadata = { title: "Nuevo proyecto | Obrix" };
 
 export default function NuevoProyectoPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8">
+    <PaginaObrix>
       <h1 className="text-2xl font-semibold">Nuevo proyecto</h1>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        Contá qué querés hacer, ajustá los materiales y compará comercios.
-      </p>
-      <div className="mt-6">
-        <ProyectoWizard />
-      </div>
-    </div>
+      <p className="obx-sec mb-4 mt-1">Contale a Obrix qué querés hacer y te armamos la lista y te decimos dónde conviene comprar.</p>
+      <Consola />
+    </PaginaObrix>
   );
 }
