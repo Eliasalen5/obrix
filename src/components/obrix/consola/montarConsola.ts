@@ -19,7 +19,13 @@ const HTML = `
   </div>
   <div class="msgs" data-id="msgs" aria-live="polite"></div>
   <div class="chips" data-id="chips"></div>
-  <form data-id="form"><textarea data-id="txt" aria-label="Mensaje" placeholder="Escribí como un cliente…"></textarea><button class="prim" data-id="enviar">Enviar</button></form>
+  <form data-id="form">
+    <textarea data-id="txt" rows="2" aria-label="Mensaje"></textarea>
+    <div class="pie">
+      <p>Detallá medidas, cantidad y tipo de ambiente: la IA arma la lista de materiales y compara precios.</p>
+      <button class="prim" data-id="enviar">Calcular materiales</button>
+    </div>
+  </form>
 </section>`;
 
 /** Seguimiento del motor en la consola del navegador: en desarrollo, o en producción con ?obrixTrace=1. */
@@ -165,7 +171,9 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
     $('msgs').scrollTop = $('msgs').scrollHeight;
     const ops = S.ocupado || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
     $('chips').innerHTML = ops.map((o: string) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
-    $('txt').placeholder = S.fase === 'recomendado' ? '¿Querés otra cosa?' : 'Escribí qué necesitás…';
+    $('txt').placeholder =
+      S.fase === 'recomendado' ? '¿Querés otra cosa?' : S.turnos.length <= 1 ? 'Contá qué querés hacer. Ej: quiero hacer una parrilla de 1,5 m en el fondo, con ladrillo y cemento.' : 'Escribí tu respuesta…';
+    $('enviar').textContent = S.turnos.length <= 1 && S.fase === 'charla' ? 'Calcular materiales' : 'Enviar';
     $('txt').disabled = $('enviar').disabled = S.ocupado;
     if ($('ubicar')) {
       $('ubicar').onclick = () => {

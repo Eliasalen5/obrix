@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Consola from "@/components/obrix/consola/Consola";
-import PaginaObrix from "@/components/obrix/PaginaObrix";
 
 export default function HeroAsistente() {
   return (
@@ -39,10 +38,8 @@ export default function HeroAsistente() {
             Obrix.
           </p>
           <div id="asistente" className="mt-8 text-left">
-            <div className="overflow-hidden rounded-2xl shadow-[0_24px_70px_-40px_rgba(23,23,23,0.45)] ring-1 ring-black/5">
-              <PaginaObrix>
-                <Consola />
-              </PaginaObrix>
+            <div className="rounded-2xl border border-neutral-200 bg-obrix-white shadow-[0_24px_70px_-40px_rgba(23,23,23,0.45)] ring-1 ring-black/5">
+              <Consola />
             </div>
           </div>
         </div>

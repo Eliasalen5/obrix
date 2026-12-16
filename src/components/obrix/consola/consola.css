@@ -1,76 +1,85 @@
-/* Consola de Obrix dentro de la app integrada. Tema claro solamente: los colores son fijos y todo
-   queda dentro de .consola para no tocar el resto de la app. Tipografía del sistema, sin fuentes externas. */
+/* Consola de Obrix: misma estética que el resto de la app (tarjeta blanca redondeada, negro y naranja,
+   botones en pastilla y la tipografía del sitio). Tema claro fijo; todo queda dentro de .consola. */
 .consola {
+  --naranja: #ff6600;
+  --negro: #171717;
+  --gris: #f4f4f4;
   --bg: #ffffff;
-  --ink: #1f1f1f;
-  --sub: rgba(0, 0, 0, 0.55);
-  --line: #e8e8e8;
-  --card: #f5f5f5;
+  --ink: #171717;
+  --sub: #6b6b6b;
+  --line: #e5e5e5;
   --ok: #237804;
   --prop: #ad6800;
   --bad: #cf1322;
-  --me: #1f5fa8;
-  --meink: #ffffff;
-  --motor: #fafafa;
-  --e1: #1f5fa8;
-  --e2: #237804;
-  --e3: #722ed1;
-  --e4: #ad4e00;
   color-scheme: light;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  height: min(720px, calc(100vh - 160px));
-  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(680px, calc(100vh - 160px));
+  min-height: 340px;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  border-radius: 16px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
   overflow: hidden;
+  text-align: left;
 }
 .consola * { box-sizing: border-box; min-width: 0; }
 .consola h2, .consola h3, .consola h4 { margin: 0; line-height: 1.2; }
-.consola button { font: 500 14px inherit; font-family: inherit; cursor: pointer; color: inherit; }
+.consola button { font-family: inherit; font-size: inherit; cursor: pointer; color: inherit; }
 .consola select, .consola input, .consola textarea {
-  font: 14px inherit; font-family: inherit; color: var(--ink); background: var(--bg);
-  border: 1px solid #d9d9d9; border-radius: 4px;
+  font-family: inherit; font-size: 15px; color: var(--ink); background: #fff;
+  border: 1px solid #d4d4d4; border-radius: 10px;
 }
-.consola :focus-visible { outline: 2px solid var(--e1); outline-offset: 1px; }
-.consola .pane { display: flex; flex-direction: column; min-height: 0; }
-.consola .bar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.consola .bar h2 { font-size: 15px; font-weight: 600; margin-right: auto; }
-.consola .ghost { background: #fff; border: 1px solid #d9d9d9; border-radius: 4px; padding: 4px 12px; min-height: 32px; }
-.consola .ghost:hover { border-color: var(--e1); color: var(--e1); }
-.consola .prim { background: var(--e1); color: #fff; border: 0; border-radius: 4px; padding: 6px 16px; min-height: 36px; }
-.consola .prim:disabled { opacity: 0.45; cursor: default; }
-.consola select { padding: 4px 8px; min-height: 32px; }
-/* Cliente */
-.consola .msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-.consola .m { max-width: 88%; padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.consola .m.ia { background: var(--card); align-self: flex-start; }
-.consola .m.cli { background: var(--me); color: var(--meink); align-self: flex-end; }
+.consola :focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
+.consola .pane { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 8px; }
+.consola .bar { display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--gris); border-radius: 12px; }
+.consola .bar h2 { font-size: 14px; font-weight: 600; margin-right: auto; padding: 8px 14px; border-radius: 8px; background: var(--negro); color: #fff; }
+.consola .ghost { background: transparent; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; color: #525252; }
+.consola .ghost:hover { color: var(--negro); }
+.consola .prim { background: var(--naranja); color: var(--negro); border: 0; border-radius: 999px; padding: 10px 22px; font-weight: 600; white-space: nowrap; transition: background .15s; }
+.consola .prim:hover:not(:disabled) { background: #e85c00; }
+.consola .prim:disabled { opacity: 0.5; cursor: not-allowed; }
+.consola select { padding: 6px 10px; min-height: 36px; }
+/* Conversación */
+.consola .msgs { flex: 1; overflow-y: auto; padding: 14px 8px 6px; display: flex; flex-direction: column; gap: 10px; }
+.consola .m { max-width: 88%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.consola .m.ia { background: var(--gris); align-self: flex-start; border-bottom-left-radius: 4px; }
+.consola .m.cli { background: var(--negro); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
 .consola .m.sis { align-self: center; font-size: 13px; color: var(--bad); background: none; padding: 2px; text-align: center; }
 .consola .m.pensando { align-self: flex-start; color: var(--sub); background: none; }
-.consola .tarjeta { align-self: stretch; max-width: 100%; white-space: normal; background: var(--card); border: 1px solid var(--line); padding: 14px; }
-.consola .tarjeta h3 { font-size: 15px; margin-bottom: 6px; }
+.consola .tarjeta { align-self: stretch; max-width: 100%; white-space: normal; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.consola .tarjeta h3 { font-size: 16px; margin-bottom: 6px; }
 .consola .tarjeta p { margin: 0 0 8px; }
 .consola .campo { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; color: var(--sub); }
-.consola .campo select, .consola .campo input { min-height: 36px; padding: 6px 10px; width: 100%; }
+.consola .campo select, .consola .campo input { min-height: 40px; padding: 8px 12px; width: 100%; }
 .consola .o { font-size: 12px; text-align: center; color: var(--sub); margin: 8px 0 0; }
-.consola .local { margin-top: 12px; }
-.consola .local h4 { font-size: 14px; display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #bfbfbf; padding-bottom: 4px; }
+.consola .local { margin-top: 14px; }
+.consola .local h4 { font-size: 15px; display: flex; justify-content: space-between; gap: 8px; border-bottom: 2px solid var(--negro); padding-bottom: 6px; }
 .consola .local h4 span { font-weight: 400; color: var(--sub); font-size: 13px; }
-.consola .li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.consola .li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .consola .li small { color: var(--sub); font-size: 12.5px; grid-column: 1; }
 .consola .li b { font-variant-numeric: tabular-nums; grid-row: 1; grid-column: 2; }
 .consola .rev { color: var(--prop); font-size: 12.5px; grid-column: 1; }
-.consola .aviso { color: #ad6800; font-size: 12.5px; grid-column: 1; }
-.consola .total { display: flex; justify-content: space-between; font-weight: 600; font-size: 15px; margin-top: 10px; padding-top: 8px; border-top: 2px solid #bfbfbf; }
-.consola .alt { border: 1px dashed #bfbfbf; border-radius: 4px; padding: 12px; margin-top: 10px; background: #fff; }
+.consola .aviso { color: var(--prop); font-size: 12.5px; grid-column: 1; }
+.consola .total { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; margin-top: 10px; padding-top: 8px; border-top: 2px solid var(--negro); }
+.consola .total b, .consola .total span:last-child { color: var(--negro); }
+.consola .alt { border: 1px dashed #bdbdbd; border-radius: 12px; padding: 12px; margin-top: 12px; background: #fff; }
 .consola .alt p { margin: 4px 0 8px; }
-.consola .usando { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 4px; padding: 8px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.consola .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; }
-.consola .chip { border: 1px solid #d9d9d9; background: #fff; border-radius: 16px; padding: 4px 14px; min-height: 32px; font-weight: 400; }
-.consola .chip:hover { border-color: var(--e1); color: var(--e1); }
-.consola form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
-.consola form textarea { flex: 1; resize: none; height: 42px; padding: 8px 10px; line-height: 1.4; }
+.consola .alt .ghost, .consola .tarjeta .ghost { border: 1px solid #d4d4d4; background: #fff; border-radius: 999px; padding: 6px 16px; }
+.consola .alt .ghost:hover, .consola .tarjeta .ghost:hover { border-color: var(--naranja); color: var(--naranja); }
+.consola .usando { background: #fff3e8; border: 1px solid #ffd2ad; border-radius: 12px; padding: 8px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+/* Respuestas rápidas */
+.consola .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 8px 8px; }
+.consola .chips:empty { display: none; }
+.consola .chip { border: 1px solid #d4d4d4; background: #fff; border-radius: 999px; padding: 6px 16px; font-weight: 500; font-size: 14px; }
+.consola .chip:hover { border-color: var(--naranja); color: var(--naranja); }
+/* Escribir */
+.consola form { display: block; padding: 0; border-top: 1px solid var(--line); margin-top: 4px; }
+.consola form textarea { display: block; width: 100%; resize: none; border: 0; border-radius: 12px; background: transparent; padding: 14px 12px 8px; font-size: 17px; line-height: 1.4; }
+.consola form textarea::placeholder { color: #a3a3a3; }
+.consola form textarea:focus-visible { outline: none; }
+.consola .pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px 2px 12px; flex-wrap: wrap; }
+.consola .pie p { margin: 0; font-size: 12.5px; color: var(--sub); flex: 1 1 220px; }
+@media (max-width: 520px) { .consola .pie .prim { width: 100%; } }
