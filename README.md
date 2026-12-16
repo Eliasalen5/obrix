@@ -25,7 +25,7 @@ Web app + app mobile (Expo) donde el usuario describe lo que quiere hacer ("quie
    cp .env.example .env
    ```
 
-   Variables principales: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `IA_API_KEY` / `IA_DEMO`, `RATE_LIMIT_PER_MIN`, `LOGIN_RATE_LIMIT_PER_MIN`, `SEED_DEMO_PASSWORD`.
+   Variables principales: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GOOGLE_API_KEY` u `OPENROUTER_API_KEY` (IA de la Consola), `OBRIX_IA_LIMIT_PER_MIN`, `RATE_LIMIT_PER_MIN`, `LOGIN_RATE_LIMIT_PER_MIN`, `SEED_DEMO_PASSWORD`.
 
 3. Aplicar migraciones y sembrar datos demo:
 
@@ -101,7 +101,7 @@ Contraseña: valor de `SEED_DEMO_PASSWORD` (por defecto `obrix1234`).
 ## Stack
 
 - **Web:** Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 4 + Prisma 7 + PostgreSQL + NextAuth 4 (JWT) + Zod 4 + Vitest 5
-- **IA:** Proveedor intercambiable en `src/lib/ai`. Sin `IA_API_KEY` cae a modo demo (`IA_DEMO`).
+- **IA (Consola):** `src/lib/obrix/servidor/ia.ts` llama a Google AI Studio (`GOOGLE_API_KEY`, `GOOGLE_MODEL`, por defecto `gemini-3.1-flash-lite`) o a OpenRouter (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`); `OBRIX_IA_PROVIDER` fuerza uno. La clave vive solo en el servidor (`POST /api/v1/obrix/consola/ia`, con límite por IP). Sin clave, la Consola avisa que la IA no está configurada. El seguimiento del motor sale por `console.log` (en desarrollo, o con `?obrixTrace=1`).
 - **Mobile:** Expo SDK 58 + expo-router + React Native 0.88 + TypeScript + `expo-secure-store` + `expo-location` + Zod
 
 ## Arquitectura

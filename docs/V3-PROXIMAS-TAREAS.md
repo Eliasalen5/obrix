@@ -11,7 +11,7 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 |---|---|
 | UI | Ant Design con tema naranja (`#ff6600`) y negro (`#171717`); se mantiene la navegación actual. |
 | Alcance | Solo funciones de Obrix: carga de productos por local (manual y Excel), catálogo y revisión, buscador y comparador para clientes, y la Consola (chat de necesidades con recomendación). |
-| IA | Claude por ahora. Proveedor intercambiable; evaluar cambio más adelante. |
+| IA | La Consola usa un LLM en dos etapas (necesidades y recomendación); las cuentas y la elección de productos son código. Proveedor: Google AI Studio (`gemini-3.1-flash-lite`) u OpenRouter, por variables de entorno. |
 | Mobile | No hay app mobile. Se ajusta la vista móvil (responsive) en v3. |
 | Planes, comisiones y pedidos | Se quitan de v2. |
 | Chat con imágenes | No se incluye. |
@@ -68,7 +68,7 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 3. **Planes y comisiones**: reponer si se mantiene el modelo comercial.
 4. **Alta de comercio con mapa** y ubicación para ordenar por cercanía.
 5. **Búsqueda por foto** (entrada por imagen) y chat con imágenes en la Consola.
-6. **Cambio de proveedor de IA**: evaluar costo, latencia y calidad frente a Claude; mantener la interfaz `AiProvider`.
+6. **Proveedor de IA de la Consola**: pasar del plan gratuito a uno pago o a Claude; evaluar costo, latencia y calidad. Los modelos gratuitos de OpenRouter estaban saturados y Gemma 4 por Google tarda ~50 s por turno. Revisar también el texto de la recomendación que arma el modelo (a veces repite el total) y la privacidad de los prompts en planes gratuitos.
 7. Del diseño de Obrix: actualización masiva de precios, aviso de precio viejo (más de 15 días), sustitutos, preguntas aclaratorias de la IA, lista por etapas.
 8. Rate limit compartido (Upstash) validado en producción.
 9. Revisar recetas y rendimientos con un maestro mayor de obra.

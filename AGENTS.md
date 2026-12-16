@@ -41,8 +41,8 @@ errores + `npm run build` OK.
   de dominio (p. ej. `SolicitudError`) que la ruta traduce a HTTP.
 - Rutas por rol: `(cliente)` / `(comercio)` / `(admin)`, cada una con `layout.tsx`
   que aplica su guard. Rutas API bajo `src/app/api/**/route.ts`.
-- Proveedor de IA intercambiable en `src/lib/ai` (`AiProvider`); demo sin clave
-  (`IA_DEMO` / falta `IA_API_KEY`).
+- IA de la Consola en `src/lib/obrix/servidor/ia.ts` (Google AI Studio u OpenRouter, por
+  variables de entorno); la clave nunca llega al navegador. Sin clave: error `sin_ia`.
 
 ## Seguridad (obligatoria — ver `PROMPT.md` para el detalle)
 1. Autorización por rol EN CADA RUTA: `apiAuth`/`decideAccess` en API y guards de
