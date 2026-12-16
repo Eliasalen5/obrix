@@ -35,7 +35,11 @@ type Delegado = {
 const delegado = (c: Cliente, t: Tabla) => c[DELEGADO[t.nombre]] as unknown as Delegado;
 const campoClave = (t: Tabla) => (t.nombre === "unidades" ? "codigo" : "id");
 
-export async function cargarDatos(c: Cliente, opciones: OpcionesDatos = {}): Promise<Datos> {
+export async function cargarDatos(
+  c: Cliente,
+  opciones: OpcionesDatos = {},
+  conSecuencias = false,
+): Promise<Datos> {
   const datos = { version: VERSION_DATOS, secuencias: {} } as unknown as Datos;
   const cargadas = await Promise.all(
     TABLAS.map(async (t) => {
@@ -46,10 +50,16 @@ export async function cargarDatos(c: Cliente, opciones: OpcionesDatos = {}): Pro
   TABLAS.forEach((t, i) => {
     (datos as unknown as Record<string, unknown>)[t.nombre] = cargadas[i];
   });
-  // Los ids nuevos siguen del máximo actual de cada tabla.
-  for (const t of TABLAS.filter((x) => x.serial)) {
-    const max = (await delegado(c, t).aggregate({ _max: { id: true } }))._max.id;
-    datos.secuencias[t.nombre] = max ?? 0;
+  // Solo las escrituras necesitan ids nuevos: siguen del máximo actual de cada tabla.
+  if (conSecuencias) {
+    for (const t of TABLAS.filter((x) => x.serial)) {
+      const filas = (datos as unknown as Record<string, Array<{ id: number }>>)[t.nombre];
+      if (t.nombre === "filasImportacion" && !opciones.filas) {
+        datos.secuencias[t.nombre] = (await delegado(c, t).aggregate({ _max: { id: true } }))._max.id ?? 0;
+      } else {
+        datos.secuencias[t.nombre] = filas.reduce((m, f) => Math.max(m, f.id), 0);
+      }
+    }
   }
   return datos;
 }
@@ -65,7 +75,7 @@ export async function escribirObrix<T>(fn: () => Promise<T>, opciones: OpcionesD
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CLAVE_BLOQUEO}::bigint)`;
-      const antes = await cargarDatos(tx, opciones);
+      const antes = await cargarDatos(tx, opciones, true);
       const contexto = { datos: structuredClone(antes), revisor: opciones.revisor ?? "Administrador" };
       const resultado = await correrEnContexto(contexto, fn);
       await guardarDiferencias(tx, antes, contexto.datos);

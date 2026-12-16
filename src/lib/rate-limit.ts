@@ -240,6 +240,24 @@ export const busquedaIaRateLimiter = createRateLimiter({
   onStoreError: "deny",
 });
 
+/** Lecturas públicas de Obrix (buscador, ficha, comparador, Consola). Por IP; si el store falla, deja pasar. */
+export const OBRIX_LECTURA_LIMIT_PER_MIN = 120;
+
+export function resolveObrixLecturaLimitPerMin(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const raw = Number(env.OBRIX_READ_LIMIT_PER_MIN);
+  if (!Number.isFinite(raw) || raw <= 0) return OBRIX_LECTURA_LIMIT_PER_MIN;
+  return Math.floor(raw);
+}
+
+export const obrixLecturaRateLimiter = createRateLimiter({
+  limit: resolveObrixLecturaLimitPerMin(),
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  prefix: "obrix:rl:lectura",
+  onStoreError: "allow",
+});
+
 /**
  * Limiter para intentos de login (credenciales). Clave por email normalizado:
  * mitiga fuerza bruta / credential stuffing contra una cuenta. Límite más
