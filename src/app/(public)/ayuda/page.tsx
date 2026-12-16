@@ -3,29 +3,25 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Centro de ayuda - Obrix",
-  description: "Encontrá respuestas a tus preguntas sobre Obrix: cómo funciona, pedidos, comercios y más.",
+  description: "Encontrá respuestas a tus preguntas sobre Obrix: cómo funciona, precios, comercios y más.",
 };
 
 const FAQ = [
   {
-    q: "¿Cómo creo un proyecto en Obrix?",
-    a: "Desde la página principal, describí tu proyecto en el asistente o subí una foto del material. Obrix calcula los materiales y te muestra ofertas de comercios cercanos.",
+    q: "¿Qué es Obrix?",
+    a: "Obrix te ayuda a encontrar materiales de construcción y a comparar precios entre comercios. Contás qué necesitás en el asistente y te mostramos dónde conviene comprar.",
   },
   {
-    q: "¿Cómo hago un pedido?",
-    a: "Una vez que tenés la cotización, elegís el comercio, confirmás el pedido y el comercio lo prepara. Los precios se congelan al confirmar.",
+    q: "¿Cómo uso el asistente?",
+    a: "Desde la página principal, escribí tu proyecto con el mayor detalle posible. El asistente te hace algunas preguntas, arma la lista de materiales y te recomienda dónde comprar según precio y cercanía.",
   },
   {
-    q: "¿Puedo cancelar un pedido?",
-    a: "Sí, desde tu panel de cliente podés cancelar pedidos mientras el comercio no los haya confirmado.",
+    q: "¿Los precios son definitivos?",
+    a: "No. Los precios y el stock los cargan los comercios y pueden cambiar. Confirmá siempre con el comercio antes de comprar.",
   },
   {
     q: "¿Cómo sumo mi comercio a Obrix?",
-    a: "Entrá a 'Sumá tu comercio' en el footer o en el home, completá el formulario de solicitud y nuestro equipo la revisará.",
-  },
-  {
-    q: "¿Qué significa 'precios congelados'?",
-    a: "Al confirmar tu pedido, guardamos el precio y la disponibilidad vigentes en ese momento. Las cotizaciones previas son referenciales.",
+    a: "Si tenés un comercio de materiales, escribinos desde la sección de contacto y te contamos cómo cargar tus productos.",
   },
 ];
 

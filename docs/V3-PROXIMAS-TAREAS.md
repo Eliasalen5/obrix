@@ -64,14 +64,15 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 ## Próximas tareas v3
 
 1. **Vista móvil**: ajustar todas las pantallas a móvil (navbar, tablas de carga, comparador, Consola).
-2. **Pedidos** sobre el modelo Obrix: precio congelado con vencimiento (48 h), aceptación del comercio, estados visibles para el cliente.
+2. **Pedidos** (al reponerlos, volver a escribir también las preguntas de ayuda y los términos y la privacidad, hoy genéricos) sobre el modelo Obrix: precio congelado con vencimiento (48 h), aceptación del comercio, estados visibles para el cliente.
 3. **Planes y comisiones**: reponer si se mantiene el modelo comercial.
 4. **Alta de comercio con mapa** y ubicación para ordenar por cercanía.
 5. **Búsqueda por foto** (entrada por imagen) y chat con imágenes en la Consola.
-6. **Proveedor de IA de la Consola**: pasar del plan gratuito a uno pago o a Claude; evaluar costo, latencia y calidad. Los modelos gratuitos de OpenRouter estaban saturados y Gemma 4 por Google tarda ~50 s por turno. Revisar también el texto de la recomendación que arma el modelo (a veces repite el total) y la privacidad de los prompts en planes gratuitos.
-7. Del diseño de Obrix: actualización masiva de precios, aviso de precio viejo (más de 15 días), sustitutos, preguntas aclaratorias de la IA, lista por etapas.
-8. Rate limit compartido (Upstash) validado en producción.
-9. Revisar recetas y rendimientos con un maestro mayor de obra.
+6. **Correcciones de seguridad (etapa v3)**: `npm audit` marca 9 vulnerabilidades, todas de `exceljs` (la usa solo el navegador, en la importación de listas de Excel). Resolver actualizando o reemplazando la librería, y volver a correr `npm audit` al cerrar.
+7. **Proveedor de IA de la Consola**: pasar del plan gratuito a uno pago o a Claude; evaluar costo, latencia y calidad. Los modelos gratuitos de OpenRouter estaban saturados y Gemma 4 por Google tarda ~50 s por turno. Revisar también el texto de la recomendación que arma el modelo (a veces repite el total) y la privacidad de los prompts en planes gratuitos.
+8. Del diseño de Obrix: actualización masiva de precios, aviso de precio viejo (más de 15 días), sustitutos, preguntas aclaratorias de la IA, lista por etapas.
+9. Rate limit compartido (Upstash) validado en producción.
+10. Revisar recetas y rendimientos con un maestro mayor de obra.
 
 ## Registro de la limpieza (rama `feat/integracion-obrix-limpieza`)
 

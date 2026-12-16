@@ -1,3 +1,10 @@
+> **Estado de la integración (leer primero).** Este documento describe la visión completa del producto. En la
+> integración actual de Obrix solo están activos: carga de productos por local (manual y Excel), catálogo y
+> revisión, buscador y comparador, y la Consola (chat con IA que recomienda dónde comprar). Pedidos, planes,
+> comisiones, la app mobile y la búsqueda por foto se retiraron y están en `docs/V3-PROXIMAS-TAREAS.md`.
+> La IA de la Consola usa Google AI Studio u OpenRouter (ver `README.md`). Donde este texto hable de esas
+> funciones, manda el documento de próximas tareas.
+
 # PROMPT MAESTRO — Proyecto Obrix
 
 ## Qué es Obrix

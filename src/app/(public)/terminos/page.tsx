@@ -23,7 +23,7 @@ export default function TerminosPage() {
 
           <section>
             <h2 className="text-xl font-semibold">2. Descripción del servicio</h2>
-            <p>Obrix es una plataforma que conecta clientes con comercios de materiales de construcción. Permite describir proyectos, calcular materiales, comparar ofertas y realizar pedidos.</p>
+            <p>Obrix es una plataforma que conecta clientes con comercios de materiales de construcción. Permite describir proyectos, calcular materiales y comparar ofertas de distintos comercios.</p>
           </section>
 
           <section>
@@ -36,10 +36,10 @@ export default function TerminosPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold">4. Pedidos y precios</h2>
+            <h2 className="text-xl font-semibold">4. Precios y ofertas</h2>
             <ul className="list-disc pl-6 space-y-2">
               <li>Las cotizaciones son referenciales y pueden cambiar.</li>
-              <li>Los precios se congelan al confirmar el pedido.</li>
+              <li>Las compras se acuerdan directamente con cada comercio.</li>
               <li>El comercio es responsable de la exactitud de sus ofertas y stock.</li>
             </ul>
           </section>
