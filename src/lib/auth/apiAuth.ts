@@ -5,6 +5,7 @@ import {
   decideAccess,
   CATALOGO_ALLOWED_ROLES,
   COTIZACIONES_ALLOWED_ROLES,
+  CUENTA_ALLOWED_ROLES,
 } from "./access";
 import type { Role } from "./constants";
 
@@ -49,4 +50,9 @@ export async function requireAdminApi(): Promise<AdminAccess> {
 
 export async function requireClienteApi(): Promise<AuthenticatedAccess> {
   return requireAuthenticatedApi(COTIZACIONES_ALLOWED_ROLES);
+}
+
+/** Cualquier usuario con sesión, para sus propios datos (userId siempre de la sesión). */
+export async function requireCuentaApi(): Promise<AuthenticatedAccess> {
+  return requireAuthenticatedApi(CUENTA_ALLOWED_ROLES);
 }

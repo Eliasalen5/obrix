@@ -12,7 +12,7 @@ export async function GET() {
   if (!acceso.ok) return jsonError(acceso.status, acceso.error);
   const locales = await prisma.local.findMany({
     select: {
-      id: true, nombre: true, razonSocial: true, cuit: true, direccion: true, localidad: true, telefono: true, estado: true, createdAt: true,
+      id: true, nombre: true, razonSocial: true, cuit: true, direccion: true, zona: true, telefono: true, estado: true, createdAt: true,
       usuarios: { select: { nombre: true, email: true, telefono: true } },
       _count: { select: { ofertas: true } },
     },

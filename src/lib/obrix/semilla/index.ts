@@ -50,35 +50,29 @@ const LOCALES: Array<Omit<Local, 'id' | 'mapeoExcel'> & { prefijo: string; facto
   {
     nombre: 'Ferretería El Tornillo',
     direccion: 'Av. Illia 2450',
-    localidad: 'San Justo',
+    zona: 'GBA Oeste',
     telefono: '11 4651-0000',
     prefijo: 'FER',
     factor: 1,
     pesos: { Ferretería: 1, Pinturería: 0.6, 'Corralón y materiales': 0.25 },
-    lat: -34.6835,
-    lng: -58.5603,
   },
   {
     nombre: 'Pinturería Color Sur',
     direccion: 'Av. Rivadavia 13800',
-    localidad: 'Ramos Mejía',
+    zona: 'GBA Oeste',
     telefono: '11 4656-0000',
     prefijo: 'PCS',
     factor: 1.04,
     pesos: { Pinturería: 1, Ferretería: 0.55, 'Corralón y materiales': 0.3 },
-    lat: -34.6416,
-    lng: -58.565,
   },
   {
     nombre: 'Corralón Los Andes',
     direccion: 'Av. Rivadavia 18500',
-    localidad: 'Morón',
+    zona: 'GBA Oeste',
     telefono: '11 4627-0000',
     prefijo: 'CLA',
     factor: 0.97,
     pesos: { 'Corralón y materiales': 1, Ferretería: 0.5, Pinturería: 0.45 },
-    lat: -34.651,
-    lng: -58.619,
   },
 ];
 
@@ -162,11 +156,9 @@ export function crearDatosSemilla({ localesConsola = true }: OpcionesSemilla = {
     id: i + 1,
     nombre: l.nombre,
     direccion: l.direccion,
-    localidad: l.localidad,
+    zona: l.zona,
     telefono: l.telefono,
     mapeoExcel: null,
-    lat: l.lat,
-    lng: l.lng,
   }));
 
   const ofertas: Oferta[] = [];

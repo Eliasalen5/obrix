@@ -1392,20 +1392,9 @@
 
 /* ── motor/etapas/cubrir.js ── */
 /* Obrix · etapa 4 · cubrir.js
- * Necesidad[] (C3) + Local[] → Cobertura (C4). Ver CONTRATOS.md.
- * Determinístico: no usa IA. La búsqueda es exacta por tipoId (la normalización ya la hizo la carga).
- *
- * 1. Por necesidad y por local: "no_vende" (ninguna oferta válida de ese tipo), "sin_stock" (hay,
- *    pero ninguna con stock) o "completo" con la combinación de envases de menor subtotal que cubre
- *    lo necesario; empate → menos sobrante → menos envases. Las ofertas que no pasan
- *    O.normalizar.validarOferta se ignoran y se cuentan en `ofertasInvalidas`.
- * 2. Distancia en línea recta (haversine) desde la ubicación del pedido.
- * 3. Opciones calculadas: un_local, menos_locales, mas_barato y mas_cerca (ver cada función).
- *    Si dos dan la misma asignación queda la primera, y `coincideCon` dice con cuáles coincide.
- *
- * Campos agregados al contrato C4 (opcionales): locales[].ofertasInvalidas (número),
- * opciones[].coincideCon (ids de las opciones que dieron la misma asignación) y avisos (string[],
- * por ejemplo cuando un límite de búsqueda obligó a aproximar).
+ * Combinación de envases: la más barata que cubre lo necesario; empate → menos sobrante → menos envases.
+ * La usa la etapa 3 (productosV2) para mezclar envases de una misma línea en un local.
+ * Sin distancias: la Consola solo recibe locales de la zona del cliente (ver flujoV2.confirmar).
  */
 (function (O) {
   "use strict";
@@ -1419,9 +1408,6 @@
     grillaDenominador: 10000,        // el paso de la grilla tiene que ser 1/q con q ≤ esto, por envase
     // Si no hay grilla (tamaños sin medida común, o cantidades enormes): búsqueda con poda, acotada.
     nodosEnvases: 500000,
-    // menos_locales prueba todas las combinaciones de locales de 1, 2, 3… hasta que alguna cubre
-    // todo lo cubrible. Con 8 locales son a lo sumo 255; con 30 locales y hasta 4 por combinación, ~37.000.
-    combinacionesLocales: 100000,
     // Segunda pasada "menos envases" (ver TOLERANCIA_ENVASES): capas × estados × envases distintos.
     menosEnvasesOperaciones: 3000000
   };
@@ -1600,222 +1586,7 @@
     return { compra, comprado, packs, costo, exacto };
   }
 
-  // ---------- Distancia ----------
-
-  const esUbicacion = (u) => !!u && Number.isFinite(u.lat) && Number.isFinite(u.lng);
-
-  /** Distancia en línea recta (haversine, radio medio 6371 km). null si falta alguna ubicación. */
-  function distanciaKm(a, b) {
-    if (!esUbicacion(a) || !esUbicacion(b)) return null;
-    const rad = Math.PI / 180;
-    const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
-    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-  }
-
-  // ---------- Un local ----------
-
-  const pesos = (x) => Math.round(x * 100) / 100;
-  /** Saca el ruido de coma flotante (0,3900000000000006 → 0,39). */
-  const prolijo = (x) => (Math.abs(x) < 1e-9 ? 0 : Number(x.toPrecision(12)));
-
-  function itemVacio(tipoId, estado) {
-    return { tipoId, estado, lineas: [], comprado: 0, sobrante: 0, subtotal: 0 };
-  }
-
-  function cubrirLocal(local, necesidades, ubicacion, avisos) {
-    const porTipo = new Map();
-    let invalidas = 0;
-    for (const o of local.ofertas || []) {
-      const v = O.normalizar.validarOferta(o);
-      if (!v.ok || typeof o.precio !== "number" || !Number.isFinite(o.precio)) { invalidas++; continue; }
-      if (!porTipo.has(o.tipoId)) porTipo.set(o.tipoId, []);
-      porTipo.get(o.tipoId).push({ tam: v.tamBase, precio: o.precio, oferta: o });
-    }
-    const items = necesidades.map((n) => {
-      const ofertas = porTipo.get(n.tipoId);
-      if (!ofertas) return itemVacio(n.tipoId, "no_vende");
-      const conStock = ofertas.filter((x) => x.oferta.stock !== false);
-      if (!conStock.length) return itemVacio(n.tipoId, "sin_stock");
-      const r = combinarEnvases(n.necesario, conStock);
-      if (!r.exacto) avisos.push(`${local.nombre || local.id}: la combinación de envases de "${n.nombre || n.tipoId}" se buscó con un límite; puede no ser la más barata.`);
-      const lineas = r.compra.map(({ envase: { oferta: o }, packs }) => ({
-        ofertaId: o.id, nombre: o.nombre, marca: o.marca || "", cantidad: o.cantidad, unidad: o.unidad, packs, precio: o.precio, subtotal: pesos(packs * o.precio)
-      }));
-      let comprado = prolijo(r.comprado);
-      if (comprado < r.comprado && comprado + TOL < n.necesario) comprado = r.comprado; // el redondeo nunca deja corto
-      return { tipoId: n.tipoId, estado: "completo", lineas, comprado, sobrante: Math.max(0, prolijo(comprado - n.necesario)), subtotal: pesos(lineas.reduce((s, l) => s + l.subtotal, 0)) };
-    });
-    const completos = items.filter((i) => i.estado === "completo");
-    const d = distanciaKm(ubicacion, local.ubicacion);
-    return {
-      localId: local.id, nombre: local.nombre || local.id, direccion: local.direccion || "",
-      distanciaKm: d == null ? null : Math.round(d * 100) / 100,
-      items, cubiertos: completos.length, total: pesos(completos.reduce((s, i) => s + i.subtotal, 0)),
-      ofertasInvalidas: invalidas
-    };
-  }
-
-  // ---------- Opciones ----------
-
-  const distOrden = (d) => (d == null ? Infinity : d);   // sin distancia conocida: al final
-
-  function cubrir(necesidades, locales, opciones) {
-    const ubicacion = opciones && esUbicacion(opciones.ubicacion) ? opciones.ubicacion : null;
-    const nes = (necesidades || []).filter((n) => n && O.taxonomia.tipo(n.tipoId) && n.necesario > 0);
-    const ids = nes.map((n) => n.tipoId);
-    const avisos = [];
-    const salida = (locales || []).map((l) => cubrirLocal(l, nes, ubicacion, avisos));
-
-    // Índices internos: por local, el ítem de cada tipo y su posición en la entrada.
-    const ls = salida.map((l, idx) => ({ l, idx, dist: distOrden(l.distanciaKm), item: new Map(l.items.map((i) => [i.tipoId, i])) }));
-    const completo = (x, t) => x.item.get(t).estado === "completo";
-    const subtotal = (x, t) => x.item.get(t).subtotal;
-    const cubribles = ids.filter((t) => ls.some((x) => completo(x, t)));
-    const sinCobertura = ids.filter((t) => !cubribles.includes(t));
-    const cands = ls.filter((x) => x.l.cubiertos > 0);
-
-    /** Dónde comprar el tipo t dentro de un conjunto de locales: menor subtotal → el local que
-     *  cubre más cosas (ayuda a juntar) → más cerca → orden de entrada. */
-    function mejorPara(t, conjunto) {
-      let m = null;
-      for (const x of conjunto) {
-        if (!completo(x, t)) continue;
-        if (!m) { m = x; continue; }
-        const a = subtotal(x, t), b = subtotal(m, t);
-        if (a < b - EPS_PRECIO || (a <= b + EPS_PRECIO && (x.l.cubiertos > m.l.cubiertos || (x.l.cubiertos === m.l.cubiertos &&
-          (x.dist < m.dist || (x.dist === m.dist && x.idx < m.idx)))))) m = x;
-      }
-      return m;
-    }
-    function asignarEn(conjunto) {
-      const a = new Map();
-      for (const t of cubribles) { const x = mejorPara(t, conjunto); if (x) a.set(t, x); }
-      return a;
-    }
-    const totalDe = (a) => { let s = 0; for (const [t, x] of a) s += subtotal(x, t); return s; };
-    const distMaxDe = (a) => { let d = -Infinity; for (const x of a.values()) d = Math.max(d, x.dist); return d; };
-
-    /** "un_local": el que cubre más necesidades; empate → menor total → más cerca → orden de entrada. */
-    function unLocal() {
-      const x = cands.slice().sort((a, b) => b.l.cubiertos - a.l.cubiertos || (Math.abs(a.l.total - b.l.total) > EPS_PRECIO ? a.l.total - b.l.total : 0) || a.dist - b.dist || a.idx - b.idx)[0];
-      if (!x) return null;
-      return new Map(cubribles.filter((t) => completo(x, t)).map((t) => [t, x]));
-    }
-
-    /**
-     * "menos_locales": la menor cantidad de locales que cubre todo lo cubrible. Prueba todas las
-     * combinaciones de 1 local, después de 2, etc.; en el primer tamaño que alcanza, se queda con
-     * la de menor total (cada tipo en el más barato del grupo); empate → menor distancia máxima →
-     * la primera en orden de entrada. Tope: LIMITES.combinacionesLocales; si se supera sin haber
-     * encontrado nada, se arma de a un local por vez (el que suma más tipos que faltan).
-     */
-    function menosLocales() {
-      if (!cubribles.length) return null;
-      const pos = new Map(cubribles.map((t, i) => [t, i]));
-      const cubre = cands.map((x) => cubribles.filter((t) => completo(x, t)).map((t) => pos.get(t)));
-      const maxCubre = Math.max(...cubre.map((c) => c.length));
-      let nodos = 0, cortado = false;
-      for (let k = 1; k <= cands.length && !cortado; k++) {
-        let mejor = null;
-        const elegidos = [], cuenta = new Int32Array(cubribles.length);
-        let faltan = cubribles.length;
-        (function rec(desde) {
-          if (cortado) return;
-          if (++nodos > LIMITES.combinacionesLocales) { cortado = true; return; }
-          const quedan = k - elegidos.length;
-          if (!quedan) {
-            if (faltan) return;
-            const a = asignarEn(elegidos.map((i) => cands[i]));
-            const r = { a, total: totalDe(a), dist: distMaxDe(a) };
-            if (!mejor || r.total < mejor.total - EPS_PRECIO || (r.total <= mejor.total + EPS_PRECIO && r.dist < mejor.dist)) mejor = r;
-            return;
-          }
-          if (faltan > quedan * maxCubre) return;
-          for (let i = desde; i <= cands.length - quedan && !cortado; i++) {
-            elegidos.push(i);
-            for (const t of cubre[i]) if (cuenta[t]++ === 0) faltan--;
-            rec(i + 1);
-            for (const t of cubre[i]) if (--cuenta[t] === 0) faltan++;
-            elegidos.pop();
-          }
-        })(0);
-        if (mejor) {
-          if (cortado) avisos.push(`"Menos locales": se probaron ${LIMITES.combinacionesLocales} combinaciones de ${k} locales; puede haber una más barata con la misma cantidad.`);
-          return mejor.a;
-        }
-      }
-      // Aproximación: sumar de a un local, el que agrega más tipos que faltan (empate → más barato por esos tipos → más cerca → orden).
-      avisos.push(`"Menos locales": hay demasiadas combinaciones (más de ${LIMITES.combinacionesLocales}); se armó sumando de a un local, puede no ser la mínima.`);
-      const elegidos = [], hecho = new Set();
-      while (hecho.size < cubribles.length) {
-        let m = null;
-        for (const x of cands) {
-          if (elegidos.includes(x)) continue;
-          const nuevos = cubribles.filter((t) => !hecho.has(t) && completo(x, t));
-          if (!nuevos.length) continue;
-          const r = { x, n: nuevos.length, costo: nuevos.reduce((s, t) => s + subtotal(x, t), 0), nuevos };
-          if (!m || r.n > m.n || (r.n === m.n && (r.costo < m.costo - EPS_PRECIO || (r.costo <= m.costo + EPS_PRECIO && (x.dist < m.x.dist || (x.dist === m.x.dist && x.idx < m.x.idx)))))) m = r;
-        }
-        elegidos.push(m.x); m.nuevos.forEach((t) => hecho.add(t));
-      }
-      return asignarEn(elegidos);
-    }
-
-    /** "mas_barato": cada tipo donde sale más barato, sin importar cuántos locales. */
-    const masBarato = () => (cubribles.length ? asignarEn(cands) : null);
-
-    /** "mas_cerca": del local más cercano al más lejano (los sin ubicación al final), cada uno
-     *  se lleva lo que tenga de lo que todavía falta. Solo si el pedido tiene ubicación. */
-    function masCerca() {
-      if (!ubicacion || !cubribles.length || !ls.some((x) => x.l.distanciaKm != null)) return null;
-      const a = new Map();
-      for (const x of cands.slice().sort((p, q) => p.dist - q.dist || p.idx - q.idx))
-        for (const t of cubribles) if (!a.has(t) && completo(x, t)) a.set(t, x);
-      return a;
-    }
-
-    function armarOpcion(id, titulo, a) {
-      const porLocal = new Map();
-      for (const t of ids) if (a.has(t)) { const x = a.get(t); if (!porLocal.has(x)) porLocal.set(x, []); porLocal.get(x).push(t); }
-      const grupos = [...porLocal.entries()].sort(([x, ta], [y, tb]) => tb.length - ta.length || x.dist - y.dist || x.idx - y.idx);
-      const dist = grupos.map(([x]) => x.l.distanciaKm);
-      return {
-        id, titulo,
-        grupos: grupos.map(([x, tipoIds]) => ({ localId: x.l.localId, tipoIds })),
-        total: pesos(totalDe(a)), cantidadLocales: grupos.length, cubiertos: a.size,
-        faltan: ids.filter((t) => !a.has(t)),
-        distanciaMaxKm: dist.length && dist.every((d) => d != null) ? Math.max(...dist) : null,
-        coincideCon: []
-      };
-    }
-
-    const unL = unLocal();
-    const propuestas = [
-      ["un_local", unL && unL.size === cubribles.length ? "Todo en un local" : "Lo más posible en un local", unL],
-      ["menos_locales", "La menor cantidad de locales", menosLocales()],
-      ["mas_barato", "Lo más barato", masBarato()],
-      ["mas_cerca", "Lo más cerca", masCerca()]
-    ];
-    const opcionesSalida = [], vistas = new Map();
-    for (const [id, titulo, a] of propuestas) {
-      if (!a || !a.size) continue;
-      const clave = ids.filter((t) => a.has(t)).map((t) => t + "@" + a.get(t).idx).join("|");
-      if (vistas.has(clave)) { vistas.get(clave).coincideCon.push(id); continue; }
-      const op = armarOpcion(id, titulo, a);
-      vistas.set(clave, op); opcionesSalida.push(op);
-    }
-
-    return {
-      necesidades: JSON.parse(JSON.stringify(nes)),
-      locales: salida,
-      opciones: opcionesSalida,
-      sinCobertura,
-      avisos
-    };
-  }
-
-  O.cubrir = { cubrir, combinarEnvases, distanciaKm, LIMITES, TOLERANCIA_ENVASES };
+  O.cubrir = { combinarEnvases, LIMITES, TOLERANCIA_ENVASES };
 })(globalThis.Obrix = globalThis.Obrix || {});
 
 /* ── datos/locales-demo.js ── */
@@ -1832,26 +1603,17 @@
  *   fija por línea (±5 %). Stock: falso en ~7 % de las líneas, elegido con un hash del texto (sin Math.random),
  *   así las pruebas son repetibles.
  *
- * Exporta: Obrix.datos.locales = { BARRIOS, locales() → Local[], reporte() → [...], catalogos() → [...] }
+ * Exporta: Obrix.datos.locales = { locales() → Local[], reporte() → [...], catalogos() → [...] }
  *   (formato de Local/Oferta: CONTRATOS.md, "Catálogo de locales")
  */
 (function (O) {
   "use strict";
 
-  // Centros aproximados de barrios, para ubicar al cliente. Distancia en línea recta.
-  const BARRIOS = {
-    "Palermo": { lat: -34.5889, lng: -58.4306 }, "Belgrano": { lat: -34.5627, lng: -58.4560 },
-    "Villa Urquiza": { lat: -34.5733, lng: -58.4880 }, "Villa Crespo": { lat: -34.5990, lng: -58.4380 },
-    "Almagro": { lat: -34.6097, lng: -58.4210 }, "Caballito": { lat: -34.6186, lng: -58.4421 },
-    "Flores": { lat: -34.6280, lng: -58.4630 }, "San Isidro": { lat: -34.4708, lng: -58.5286 },
-    "Morón": { lat: -34.6534, lng: -58.6198 }, "Lanús": { lat: -34.7068, lng: -58.3920 }
-  };
-
   // ───────────────────────────── Catálogos (texto como lo carga cada local) ─────────────────────────────
   const DEF = [
     {
       id: "demo-hornero", nombre: "Corralón El Hornero (demo)", rubro: "Corralón y maderera",
-      direccion: "Av. de ejemplo 2100, San Isidro", ubicacion: { lat: -34.4785, lng: -58.5198 }, factor: 0.93,
+      direccion: "Av. de ejemplo 2100, San Isidro", zona: "GBA Norte", factor: 0.93,
       catalogo: `
 CEMENTO LOMA NEGRA X 50 KG
 CEMENTO AVELLANEDA X 50KG
@@ -1923,7 +1685,7 @@ IMPRIMACION ASFALTICA X 18 LTS`
     },
     {
       id: "demo-ombu", nombre: "Materiales Ombú (demo)", rubro: "Corralón, cerámicas y sanitarios",
-      direccion: "Av. de ejemplo 1200, Villa Crespo", ubicacion: { lat: -34.6001, lng: -58.4415 }, factor: 1.0,
+      direccion: "Av. de ejemplo 1200, Villa Crespo", zona: "CABA", factor: 1.0,
       catalogo: `
 Cemento Loma Negra x 50kg
 Cemento Loma Negra x 25kg
@@ -1993,7 +1755,7 @@ Tornillo T1 punta aguja x 100`
     },
     {
       id: "demo-trescolores", nombre: "Pinturería Tres Colores (demo)", rubro: "Pinturería",
-      direccion: "Calle de ejemplo 89, Almagro", ubicacion: { lat: -34.6080, lng: -58.4190 }, factor: 0.95,
+      direccion: "Calle de ejemplo 89, Almagro", zona: "CABA", factor: 0.95,
       catalogo: `
 LATEX INT. ALBA 20LTS
 LATEX INT. ALBA 10LTS
@@ -2053,7 +1815,7 @@ Imprimación asfáltica x 18 lts`
     },
     {
       id: "demo-parque", nombre: "Pinturería del Parque (demo)", rubro: "Pinturería",
-      direccion: "Calle de ejemplo 640, Caballito", ubicacion: { lat: -34.6175, lng: -58.4370 }, factor: 1.02,
+      direccion: "Calle de ejemplo 640, Caballito", zona: "CABA", factor: 1.02,
       catalogo: `
 Alba Látex Interior Mate 20 L
 Alba Látex Interior Mate 10 L
@@ -2098,7 +1860,7 @@ Pintura para piletas 4 L`
     },
     {
       id: "demo-tuerca", nombre: "Ferretería La Tuerca (demo)", rubro: "Ferretería y electricidad",
-      direccion: "Calle de ejemplo 455, Palermo", ubicacion: { lat: -34.5870, lng: -58.4270 }, factor: 1.08,
+      direccion: "Calle de ejemplo 455, Palermo", zona: "CABA", factor: 1.08,
       catalogo: `
 1001 Tarugo 8 mm c/tope x 100
 1002 Tarugo 6 mm c/tope x 100
@@ -2178,7 +1940,7 @@ Buscapolo`
     },
     {
       id: "demo-pampa", nombre: "Cerámicas y Sanitarios Pampa (demo)", rubro: "Cerámicas y sanitarios",
-      direccion: "Av. de ejemplo 3400, Flores", ubicacion: { lat: -34.6300, lng: -58.4650 }, factor: 0.97,
+      direccion: "Av. de ejemplo 3400, Flores", zona: "CABA", factor: 0.97,
       catalogo: `
 CERAMICA SAN LORENZO 45X45 PISO CAJA 2,03 M2
 CERAMICA CORTINES 35X35 CAJA 1,62M2
@@ -2232,7 +1994,7 @@ TANQUE DE AGUA 1000 LTS`
     },
     {
       id: "demo-electrosur", nombre: "Casa Eléctrica Sur (demo)", rubro: "Electricidad",
-      direccion: "Calle de ejemplo 1530, Lanús", ubicacion: { lat: -34.7050, lng: -58.3950 }, factor: 0.94,
+      direccion: "Calle de ejemplo 1530, Lanús", zona: "GBA Sur", factor: 0.94,
       catalogo: `
 Cable unipolar 1,5mm² Prysmian rollo 100m
 Cable unipolar 2,5mm² Prysmian rollo 100m
@@ -2280,7 +2042,7 @@ Borne de empalme rápido x 10`
     },
     {
       id: "demo-megaoeste", nombre: "Megacorralón Oeste (demo)", rubro: "De todo (corralón, pinturería, sanitarios, electricidad)",
-      direccion: "Ruta de ejemplo km 22, Morón", ubicacion: { lat: -34.6510, lng: -58.6150 }, factor: 0.9,
+      direccion: "Ruta de ejemplo km 22, Morón", zona: "GBA Oeste", factor: 0.9,
       catalogo: `
 40101 Cemento portland Loma Negra 50 kg
 40102 Cemento portland Holcim 50 kg
@@ -2419,7 +2181,7 @@ BUSCAPOLO`
           stock: hash01(d.id + "|stock|" + linea) >= 0.07           // DEMO: ~7 % sin stock, fijo
         });
       });
-      const local = { id: d.id, nombre: d.nombre, direccion: d.direccion, ubicacion: { ...d.ubicacion }, demo: true, ofertas };
+      const local = { id: d.id, nombre: d.nombre, direccion: d.direccion, zona: d.zona, demo: true, ofertas };
       return { local, reporte: { localId: d.id, nombre: d.nombre, rubro: d.rubro, productos: ofertas.length + pendientes.length, reconocidos: ofertas.length, pendientes: pendientes.length, tasa: Math.round((1000 * ofertas.length) / (ofertas.length + pendientes.length)) / 1000, listaPendientes: pendientes } };
     });
     return cache;
@@ -2437,12 +2199,12 @@ BUSCAPOLO`
 
   /** Obrix integrado: las definiciones de los locales de prueba, para cargarlos por la importación del catálogo. */
   function definiciones() {
-    return DEF.map((d) => ({ id: d.id, nombre: d.nombre.replace(/ \(demo\)$/, ""), rubro: d.rubro, direccion: d.direccion, ubicacion: { ...d.ubicacion }, factor: d.factor, lineas: lineas(d.catalogo) }));
+    return DEF.map((d) => ({ id: d.id, nombre: d.nombre.replace(/ \(demo\)$/, ""), rubro: d.rubro, direccion: d.direccion, zona: d.zona, factor: d.factor, lineas: lineas(d.catalogo) }));
   }
   const stockDemo = (localId, linea) => hash01(localId + "|stock|" + linea) >= 0.07;
 
   O.datos = O.datos || {};
-  O.datos.locales = { BARRIOS, locales, reporte, catalogos, definiciones, precioDemo, stockDemo, sinCodigo };
+  O.datos.locales = { locales, reporte, catalogos, definiciones, precioDemo, stockDemo, sinCodigo };
 })(globalThis.Obrix = globalThis.Obrix || {});
 
 /* ── necesidades/cantidades.js ── */
@@ -2779,8 +2541,8 @@ BUSCAPOLO`
 /* ── necesidades/productos.js ── */
 /* Obrix v2 · etapa 3 · productos.js
  * Cantidades de la etapa 2 + catálogos de los locales → todos los productos que sirven para cada necesidad,
- * con cuántos envases de cada uno harían falta. No elige, no combina envases y no ordena por precio ni por
- * cercanía: eso es del paso siguiente, con las preferencias del cliente.
+ * con cuántos envases de cada uno harían falta. No elige, no combina envases y no ordena por precio: eso es
+ * del paso siguiente, con las preferencias del cliente. Los locales ya llegan filtrados por la zona del cliente.
  *
  * Cómo encuentra:
  *   1. Mismo tipo de la taxonomía (el que la etapa 2 le puso a la necesidad y el que se le puso al producto al
@@ -2795,7 +2557,6 @@ BUSCAPOLO`
  * Todo lo que la etapa 4 necesita para decidir queda calculado acá (no decide nada):
  *   - subtotal de cada producto en cada local (envases × precio);
  *   - combinación de envases de la misma línea en un local, si mezclar sale mejor (1 × 20 L + 3 × 4 L);
- *   - distancia de cada local al cliente, si se sabe dónde está;
  *   - resumen por local: qué necesidades cubre y desde cuánto sale todo lo que cubre.
  *
  * Exporta: Obrix.productosV2 = { buscar, buscarUna, leer, comparar, titulo, CARACTERISTICAS }
@@ -3095,33 +2856,26 @@ BUSCAPOLO`
     return usar.length ? { subtotal: Math.min(...usar.map((x) => x.v)), coincide: ok.length > 0 } : null;
   }
 
-  /** Resumen por local: qué cubre (con stock), desde cuánto sale todo eso y a qué distancia está. */
-  function resumirLocales(necesidades, locales, ubicacion) {
+  /** Resumen por local: qué cubre (con stock) y desde cuánto sale todo eso. */
+  function resumirLocales(necesidades, locales) {
     const buscables = necesidades.filter((n) => n.productos.length);
     return (locales || []).map((l) => {
       let total = 0;
       const cubre = [], aRevisar = [];
       buscables.forEach((n) => { const d = desdeEnLocal(n, l.id); if (d) { cubre.push(n.nombre); total += d.subtotal; if (!d.coincide) aRevisar.push(n.nombre); } });
-      const d = ubicacion && O.cubrir ? O.cubrir.distanciaKm(ubicacion, l.ubicacion) : null;
-      return { localId: l.id, nombre: l.nombre || l.id, direccion: l.direccion || "", distanciaKm: d == null ? null : Math.round(d * 10) / 10,
+      return { localId: l.id, nombre: l.nombre || l.id, direccion: l.direccion || "",
         cubre, de: buscables.length, aRevisar, totalDesde: redondeoPesos(total) };
-    }).filter((x) => x.cubre.length).sort((a, b) => b.cubre.length - a.cubre.length || (a.distanciaKm ?? 1e9) - (b.distanciaKm ?? 1e9) || a.nombre.localeCompare(b.nombre, "es"));
+    }).filter((x) => x.cubre.length).sort((a, b) => b.cubre.length - a.cubre.length || a.nombre.localeCompare(b.nombre, "es"));
   }
 
   /** Etapa 2 → etapa 3. Solo entran las necesidades con cantidad (fija, calculada o estimada).
-   * opciones.ubicacion = { lat, lng } del cliente (opcional): agrega la distancia de cada local. */
-  function buscar(items, locales, opciones) {
-    const ubicacion = opciones && opciones.ubicacion && isFinite(opciones.ubicacion.lat) && isFinite(opciones.ubicacion.lng) ? opciones.ubicacion : null;
+   * `locales` ya viene filtrado por la zona del cliente (no hay distancias). */
+  function buscar(items, locales) {
     const conCantidad = (items || []).filter((x) => ["fija", "calculada", "estimada"].includes(x.estado) && Number(x.cantidad) > 0);
     const resultado = conCantidad.map((x) => buscarUna(x, locales));
-    const resumen = resumirLocales(resultado, locales, ubicacion);
-    const km = new Map(resumen.map((r) => [r.localId, r.distanciaKm]));
-    for (const n of resultado) {
-      for (const p of n.productos) for (const l of p.locales) l.distanciaKm = km.has(l.localId) ? km.get(l.localId) : null;
-      for (const c of n.combinaciones) c.distanciaKm = km.has(c.localId) ? km.get(c.localId) : null;
-    }
+    const resumen = resumirLocales(resultado, locales);
     return {
-      necesidades: resultado, locales: resumen, ubicacion,
+      necesidades: resultado, locales: resumen,
       omitidas: (items || []).filter((x) => !conCantidad.includes(x)).map((x) => ({ nombre: x.nombre, estado: x.estado })),
       sinProductos: resultado.filter((r) => r.estado === "sin_productos").map((r) => r.nombre)
     };
@@ -3137,7 +2891,7 @@ BUSCAPOLO`
  * Quién hace qué:
  * - El ASISTENTE 4 (IA, prompt propio, distinto del chat de la etapa 1) decide: para cada necesidad, qué opción
  *   (producto + local, o combinación de envases en un local). Escribe el mensaje y, si le parece útil, 0 a 2
- *   alternativas. No hace cuentas ni escribe montos: usa marcadores ({total}, {diferencia}, {km}, {locales}).
+ *   alternativas. No hace cuentas ni escribe montos: usa marcadores ({total}, {diferencia}, {locales}).
  * - El CÓDIGO no decide: arma los datos (opciones), controla la respuesta (verificar), suma lo elegido (aplicar)
  *   y pone los números en el texto (completar). Si la respuesta no pasa el control, se le pide otra vez con los
  *   errores; si vuelve a fallar, no hay recomendación (la página lo dice y deja reintentar).
@@ -3149,14 +2903,12 @@ BUSCAPOLO`
   const P = () => O.productosV2;
   const num = (x) => (Math.round(x * 1000) / 1000).toLocaleString("es-AR", { maximumFractionDigits: 3 });
   const pesos = (x) => "$ " + Math.round(x).toLocaleString("es-AR");
-  const km = (x) => (x == null ? null : `${num(x)} km`);
 
   const CRITERIO = [
     "Que tenga todo lo que necesita: cubrir cada necesidad vale más que ahorrar.",
     "Lo que pidió el cliente (su preferencia o lo que pide después) manda sobre lo que sigue. Si eso lo deja sin algo, elegí lo que pidió y avisale qué queda afuera.",
     "Pocas paradas: sumar otro local solo si el ahorro lo justifica. Como referencia, que el ahorro sea al menos el 5 % del total y unos $ 15.000 por cada local de más (el doble si el cliente dijo que no tiene vehículo o que va a pie).",
     "Precio total.",
-    "Distancia: más cerca es mejor.",
     "Menos sobrante (por ejemplo, combinar envases para que no sobre pintura)."
   ];
 
@@ -3167,7 +2919,7 @@ BUSCAPOLO`
     const idLocal = (localId, nombre) => {
       if (!locales.has(localId)) {
         const r = (e3.locales || []).find((x) => x.localId === localId);
-        locales.set(localId, { id: "L" + (locales.size + 1), localId, nombre: (r && r.nombre) || nombre, distanciaKm: r ? r.distanciaKm : null, direccion: r ? r.direccion : "", resumen: r || null });
+        locales.set(localId, { id: "L" + (locales.size + 1), localId, nombre: (r && r.nombre) || nombre, direccion: r ? r.direccion : "", resumen: r || null });
       }
       return locales.get(localId).id;
     };
@@ -3204,16 +2956,16 @@ BUSCAPOLO`
 
   /* ───────────── Lo que ve el asistente 4 ───────────── */
   /**
-   * ctx = { etapa1: { trabajo, intencion, datos }, cliente: { ubicacion: { etiqueta }, preferencia }, pedidos: [texto],
+   * ctx = { etapa1: { trabajo, intencion, datos }, cliente: { zona, preferencia }, pedidos: [texto],
    *         anterior: { eleccion, mensaje } }
    */
   function datosParaIA(ix, ctx) {
     const c = ctx || {}, e1 = c.etapa1 || {};
     return {
       trabajo: e1.trabajo || "", intencion: e1.intencion || "", datos_del_cliente: e1.datos || {},
-      cliente: { ubicacion: (c.cliente && c.cliente.ubicacion && c.cliente.ubicacion.etiqueta) || "", preferencia: (c.cliente && c.cliente.preferencia) || "" },
+      cliente: { zona: (c.cliente && c.cliente.zona) || "", preferencia: (c.cliente && c.cliente.preferencia) || "" },
       locales: [...ix.locales.values()].filter((l) => l.resumen).map((l) => ({
-        id: l.id, nombre: l.nombre.replace(/ \(demo\)$/, ""), distancia: km(l.distanciaKm), cubre: `${l.resumen.cubre.length} de ${l.resumen.de}`,
+        id: l.id, nombre: l.nombre.replace(/ \(demo\)$/, ""), cubre: `${l.resumen.cubre.length} de ${l.resumen.de}`,
         todo_lo_que_cubre_desde: l.resumen.totalDesde
       })),
       necesidades: ix.necesidades.map((n) => ({
@@ -3244,13 +2996,13 @@ ${CRITERIO.map((x, i) => `${i + 1}. ${x}`).join("\n")}
 - Las cantidades no se discuten: ya están calculadas.
 
 NÚMEROS: el sistema suma y pone los montos. NO escribas precios, totales ni ahorros con números. Usá estos marcadores:
-- en el mensaje: {total} (total de tu elección), {locales} (cuántos locales), {km} (distancia al local más lejano de tu elección);
-- en cada alternativa: {total}, {diferencia} (cuánto más o menos sale que tu elección, ya con "más" o "menos"), {km}, {locales}.
-Podés nombrar cantidades, envases y distancias tal como aparecen en los datos.
+- en el mensaje: {total} (total de tu elección), {locales} (cuántos locales);
+- en cada alternativa: {total}, {diferencia} (cuánto más o menos sale que tu elección, ya con "más" o "menos"), {locales}.
+Podés nombrar cantidades y envases tal como aparecen en los datos. Todos los locales son de la zona del cliente: no hables de distancias.
 
 MENSAJE: en castellano rioplatense, claro, sin vender ni exagerar, 1 a 3 oraciones. Decile dónde está todo o casi todo y qué va aparte o falta. No repitas la lista: el sistema la muestra debajo de tu mensaje.
 
-ALTERNATIVAS (optativas, 0 a 2): solo si hay algo que a este cliente le puede importar de verdad (más barato pero más lejos, todo en un solo local, un producto que coincide mejor, menos sobrante). No las agregues por costumbre ni con frases fijas. Cada una dice qué cambia respecto de tu elección: "cambios" con la nueva opción de cada necesidad que cambia.
+ALTERNATIVAS (optativas, 0 a 2): solo si hay algo que a este cliente le puede importar de verdad (más barato pero en más locales, todo en un solo local, un producto que coincide mejor, menos sobrante). No las agregues por costumbre ni con frases fijas. Cada una dice qué cambia respecto de tu elección: "cambios" con la nueva opción de cada necesidad que cambia.
 ${anterior}${pedidos}${errores}
 
 DATOS:
@@ -3261,7 +3013,7 @@ Respondé SOLO JSON:
   }
 
   /* ───────────── Respuesta: leer, verificar, aplicar, completar ───────────── */
-  const MARCAS = ["total", "diferencia", "km", "locales"];
+  const MARCAS = ["total", "diferencia", "locales"];
 
   function leer(raw) {
     const r = raw && typeof raw === "object" ? raw : {};
@@ -3274,13 +3026,13 @@ Respondé SOLO JSON:
     };
   }
 
-  /** Números que el asistente puede escribir: los de cantidades, envases, sobrantes y distancias (no los precios). */
+  /** Números que el asistente puede escribir: los de cantidades, envases y sobrantes (no los precios). */
   function numerosPermitidos(ix) {
     const s = new Set();
     const agregar = (t) => { for (const m of String(t).matchAll(/\d+(?:[.,]\d+)*/g)) s.add(normNum(m[0])); };
     for (const n of ix.necesidades) { agregar(n.nombre); agregar(num(n.cantidad)); }
     for (const o of ix.opciones.values()) { agregar(envasesTxt(o)); agregar(o.producto); if (o.sobrante) agregar(num(o.sobrante)); agregar(num(o.compra)); for (const d of o.diferencias) agregar(d); }
-    for (const l of ix.locales.values()) { if (l.distanciaKm != null) agregar(num(l.distanciaKm)); agregar(l.nombre); }
+    for (const l of ix.locales.values()) agregar(l.nombre);
     return s;
   }
   /** "1.234,5" o "1234.5" → "1234.5"; "2,1" → "2.1". */
@@ -3336,7 +3088,7 @@ Respondé SOLO JSON:
     return { ok: !errores.length, errores };
   }
 
-  /** Elección (pares necesidad→opción) → lista por local con subtotales, total, locales y distancia máxima. */
+  /** Elección (pares necesidad→opción) → lista por local con subtotales, total y cantidad de locales. */
   function aplicar(eleccion, ix, cambios) {
     const m = new Map((eleccion || []).map((e) => [e.necesidad, e.opcion]));
     for (const e of cambios || []) m.set(e.necesidad, e.opcion);
@@ -3345,15 +3097,14 @@ Respondé SOLO JSON:
     for (const n of ix.necesidades) {
       const o = ix.opciones.get(m.get(n.id));
       if (!o) continue;
-      if (!porLocal.has(o.localId)) { const l = ix.locales.get(o.localId); porLocal.set(o.localId, { localId: o.localId, local: l.nombre, direccion: l.direccion, distanciaKm: l.distanciaKm, items: [], subtotal: 0 }); }
+      if (!porLocal.has(o.localId)) { const l = ix.locales.get(o.localId); porLocal.set(o.localId, { localId: o.localId, local: l.nombre, direccion: l.direccion, items: [], subtotal: 0 }); }
       const g = porLocal.get(o.localId);
       g.items.push({ necesidad: n.id, nombre: n.nombre, cantidad: n.cantidad, unidad: n.unidad, opcion: o.id, producto: o.producto, lineas: o.lineas, envases: envasesTxt(o), sobrante: o.sobrante, unidadOpcion: o.unidad, coincidencia: o.coincidencia, diferencias: o.diferencias, stockSinConfirmar: !!o.stockSinConfirmar, subtotal: o.subtotal });
       g.subtotal = Math.round((g.subtotal + o.subtotal) * 100) / 100;
       total += o.subtotal;
     }
-    const grupos = [...porLocal.values()].sort((a, b) => b.items.length - a.items.length || (a.distanciaKm ?? 1e9) - (b.distanciaKm ?? 1e9));
-    const dist = grupos.map((g) => g.distanciaKm).filter((x) => x != null);
-    return { grupos, total: Math.round(total * 100) / 100, locales: grupos.length, kmMax: dist.length ? Math.max(...dist) : null,
+    const grupos = [...porLocal.values()].sort((a, b) => b.items.length - a.items.length);
+    return { grupos, total: Math.round(total * 100) / 100, locales: grupos.length,
       sinElegir: ix.necesidades.filter((n) => !m.has(n.id) || !ix.opciones.get(m.get(n.id))).map((n) => n.nombre), eleccion: [...m].map(([necesidad, opcion]) => ({ necesidad, opcion })) };
   }
 
@@ -3363,7 +3114,6 @@ Respondé SOLO JSON:
     return String(texto || "").replace(/\{(\w+)\}/g, (m, k) => {
       if (k === "total") return pesos(x.total);
       if (k === "locales") return x.locales === 1 ? "1 local" : `${x.locales} locales`;
-      if (k === "km") return x.kmMax == null ? "una distancia que no sabemos" : km(x.kmMax);
       if (k === "diferencia") {
         if (!alt) return "";
         const d = alt.total - base.total;
@@ -3456,7 +3206,7 @@ function prompt(turnos, estado) {
 
 LO QUE NO HACÉS EN ESTE PASO
 - No calculás cantidades ni hacés cuentas (litros, kilos, bolsas, m²). Solo juntás los datos que la cuenta va a necesitar.
-- No preguntás dónde vive, presupuesto, si prefiere precio o cercanía, ni dónde comprar. Eso es de otro paso.
+- No preguntás dónde vive, presupuesto, si prefiere precio o pocas paradas, ni dónde comprar. Eso es de otro paso.
 - No recomendás marcas ni precios.
 
 REGLAS
@@ -3625,7 +3375,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 /* ── necesidades/flujo.js ── */
 /* Obrix v2 · flujo.js
  * El recorrido completo de un pedido, sin pantalla: etapa 1 (chat con IA) → etapa 2 (cantidades, código) →
- * etapa 3 (productos, código) → ubicación → etapa 4 (recomendación, asistente 4). Es la pieza para integrar:
+ * etapa 3 (productos, código) → confirmar → etapa 4 (recomendación, asistente 4). Es la pieza para integrar:
  * la pantalla solo llama a sus métodos y dibuja su estado.
  *
  * Cada paso deja un evento en `sesion.eventos` con lo que entró y lo que salió, para depurar:
@@ -3634,10 +3384,11 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
  * Uso:
  *   const f = Obrix.flujoV2.crear({ sample: () => Promise<sample|null>, locales, alCambiar: (sesion) => {} });
  *   f.enviar("Quiero pintar un cuarto");      // chat (o, con la recomendación hecha, "pedir otra cosa")
- *   f.ubicar({ lat, lng }, "Palermo", "no tengo auto");
+ *   f.confirmar("Baradero", "no tengo auto");   // zona del perfil del cliente: solo entran locales de esa zona
  *   f.usarAlternativa(0); f.cargarEjemplo("cuarto"); f.nueva();
  *
- * Fases: "charla" → "ubicacion" (lista cerrada, falta saber dónde está) → "recomendando" → "recomendado".
+ * Fases: "charla" → "confirmar" (lista cerrada; el cliente confirma con su zona) → "recomendando" → "recomendado".
+ * Sin coordenadas ni distancias: un local entra si su zona es la del cliente (comparación exacta del texto).
  */
 (function (O) {
   "use strict";
@@ -3647,7 +3398,9 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 
   function crear(opts) {
     const o = opts || {};
-    const locales = o.locales || [];
+    const todos = o.locales || [];
+    /** Los locales de la zona del cliente (sin zona confirmada: ninguno). */
+    const locales = () => (s.zona ? todos.filter((l) => l.zona === s.zona) : []);
     let ctrl = null, n = 0;
     const s = {};
 
@@ -3656,7 +3409,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       ctrl = null;
       Object.assign(s, {
         turnos: ejemplo ? [] : [["hola", C().SALUDO]], estado: C().vacio(), ocupado: false, ejemplo: !!ejemplo,
-        devuelto: false, estimados: {}, fase: "charla", ubicacion: s.ubicacion || null, preferencia: s.preferencia || "",
+        devuelto: false, estimados: {}, fase: "charla", zona: s.zona || "", preferencia: s.preferencia || "",
         e2: null, e3: null, e4: { resp: null, usada: null, pedidos: [], error: "", mensajeFinal: "", firma: "" },
         eventos: [], ultimo: {}
       });
@@ -3711,12 +3464,12 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 
     /* ───────── Etapa 3 ───────── */
     function etapa3(registrarla) {
-      const items = (s.e2 || etapa2(false)).items;
-      const entrada = { items, locales: `${locales.length} locales (${locales.reduce((a, l) => a + (l.ofertas || []).length, 0)} productos)`, ubicacion: s.ubicacion && s.ubicacion.coords };
-      const r = PV().buscar(items, locales, { ubicacion: s.ubicacion && s.ubicacion.coords });
+      const items = (s.e2 || etapa2(false)).items, ls = locales();
+      const entrada = { items, zona: s.zona || null, locales: `${ls.length} de ${todos.length} locales (${ls.reduce((a, l) => a + (l.ofertas || []).length, 0)} productos)` };
+      const r = PV().buscar(items, ls);
       s.e3 = r;
       if (registrarla) {
-        registrar(3, "entrada", "Productos · cantidades" + (s.ubicacion ? " y ubicación" : ""), entrada, { resumen: `${items.length} ítems${s.ubicacion ? " · " + s.ubicacion.etiqueta : " · sin ubicación"}` });
+        registrar(3, "entrada", "Productos · cantidades" + (s.zona ? " y zona" : ""), entrada, { resumen: `${items.length} ítems${s.zona ? " · " + s.zona : " · sin zona"}` });
         registrar(3, "salida", "Propuesta de productos", r, { resumen: r.necesidades.map((x) => `${x.nombre}: ${x.productos.length} productos${(x.combinaciones || []).length ? `, ${x.combinaciones.length} combinaciones` : ""}`).join(" · ") + ` · ${r.locales.length} locales cubren algo` });
       }
       return r;
@@ -3744,20 +3497,19 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
         etapa2(true);
       }
       etapa3(true);
-      s.fase = "ubicacion";
-      if (s.ubicacion) await recomendar(yo);
+      s.fase = "confirmar";   // la recomendación espera a que el cliente confirme (con sesión y zona)
     }
 
     /* ───────── Etapa 4 ───────── */
     function contexto4() {
       const s1 = C().salida(s.estado), e = s.e4;
-      return { etapa1: { trabajo: s1.trabajo, intencion: s1.intencion, datos: s1.datos }, cliente: { ubicacion: s.ubicacion, preferencia: s.preferencia },
+      return { etapa1: { trabajo: s1.trabajo, intencion: s1.intencion, datos: s1.datos }, cliente: { zona: s.zona, preferencia: s.preferencia },
         pedidos: e.pedidos, anterior: e.resp ? { eleccion: e.resp.eleccion, mensaje: e.resp.mensaje } : null };
     }
     async function recomendar(yo, pedido) {
       const e = s.e4, e3 = s.e3 || etapa3(true), ix = EV().indice(e3);
       if (!ix.necesidades.some((x) => x.opciones.length)) {
-        e.error = "Ningún local tiene lo que necesitás."; s.fase = "recomendado";
+        e.error = `Ningún local de ${s.zona || "tu zona"} tiene lo que necesitás.`; s.fase = "recomendado";
         registrar(4, "error", "Sin opciones", { necesidades: ix.necesidades }, { resumen: e.error }); return;
       }
       if (pedido) e.pedidos.push(pedido);
@@ -3787,7 +3539,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
         if (err && err.name === "AbortError") throw err;
         if (pedido) e.pedidos.pop();
         e.error = msgError(err);
-        s.fase = e.resp ? "recomendado" : "ubicacion";
+        s.fase = e.resp ? "recomendado" : "confirmar";
         registrar(4, "error", "Sin recomendación", { error: e.error, errores }, { resumen: e.error });
       }
     }
@@ -3809,7 +3561,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       texto = String(texto || "").trim();
       if (!texto || s.ocupado) return Promise.resolve();
       if (s.ejemplo && !s.e4.resp) reiniciar(false);   // en un ejemplo sin recomendación, escribir arranca una conversación propia
-      if (s.fase === "recomendado" || (s.fase === "ubicacion" && s.e4.resp)) {   // con la recomendación hecha: pedir otra cosa
+      if (s.fase === "recomendado" || (s.fase === "confirmar" && s.e4.resp)) {   // con la recomendación hecha: pedir otra cosa
         s.turnos.push(["cli", texto]);
         return correr((yo) => recomendar(yo, texto));
       }
@@ -3817,10 +3569,13 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       s.turnos.push(["cli", texto]);
       return correr(async (yo) => { await turnoIA(yo); await alCerrar(yo); });
     }
-    function ubicar(coords, etiqueta, preferencia) {
-      s.ubicacion = { coords: { lat: Number(coords.lat), lng: Number(coords.lng) }, etiqueta: String(etiqueta || "") };
+    /** El cliente confirma que quiere la recomendación, con la zona de su perfil: solo entran locales de esa zona. */
+    function confirmar(zona, preferencia) {
+      zona = String(zona || "").trim();
+      if (!zona || s.ocupado) return Promise.resolve();
+      s.zona = zona;
       if (preferencia != null) s.preferencia = String(preferencia).trim();
-      registrar(4, "entrada", "Ubicación del cliente", { ubicacion: s.ubicacion, preferencia: s.preferencia }, { resumen: s.ubicacion.etiqueta + (s.preferencia ? ` · «${s.preferencia}»` : "") });
+      registrar(4, "entrada", "El cliente confirma", { zona: s.zona, preferencia: s.preferencia }, { resumen: s.zona + (s.preferencia ? ` · «${s.preferencia}»` : "") });
       s.e4 = { resp: null, usada: null, pedidos: [], error: "", mensajeFinal: "", firma: "" };
       return correr(async (yo) => { etapa3(true); await recomendar(yo); });
     }
@@ -3844,7 +3599,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       }
       const yo = (s.vuelta = {});
       if (C().salida(s.estado).cerrada) {
-        etapa2(true); etapa3(true); s.fase = "ubicacion";
+        etapa2(true); etapa3(true); s.fase = "confirmar";
       }
       avisar();
       return yo;
@@ -3864,9 +3619,8 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 
     reiniciar(false);
     return {
-      sesion: s, enviar, ubicar, reintentar, usarAlternativa, cargarEjemplo, vista,
-      nueva() { s.ubicacion = s.ubicacion || null; reiniciar(false); avisar(); },
-      olvidarUbicacion() { s.ubicacion = null; s.preferencia = ""; s.e4 = { resp: null, usada: null, pedidos: [], error: "", mensajeFinal: "", firma: "" }; if (s.e3) { etapa3(false); s.fase = "ubicacion"; } avisar(); }
+      sesion: s, enviar, confirmar, reintentar, usarAlternativa, cargarEjemplo, vista,
+      nueva() { reiniciar(false); avisar(); }
     };
   }
 

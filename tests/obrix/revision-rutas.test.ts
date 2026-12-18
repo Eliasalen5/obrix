@@ -8,7 +8,7 @@ const { resolveIdentity, findUnique, api, pruebas, escribirObrix, leerObrix } = 
   leerObrix: vi.fn(),
   api: {
     obtenerSugerencias: vi.fn(), resolverSugerencia: vi.fn(), rechazarSugerencia: vi.fn(), aceptarEnLote: vi.fn(),
-    metricaRevision: vi.fn(), actualizarOferta: vi.fn(), aceptarAvisos: vi.fn(), guardarUbicacionLocal: vi.fn(),
+    metricaRevision: vi.fn(), actualizarOferta: vi.fn(), aceptarAvisos: vi.fn(), guardarZonaLocal: vi.fn(),
   },
   pruebas: {
     ESCENARIOS: [{ codigo: "PRB-001", grupo: "bien", prueba: "x" }],
@@ -37,7 +37,7 @@ import * as metrica from "@/app/api/v1/obrix/admin/revision/metrica/route";
 import * as ofertaAdmin from "@/app/api/v1/obrix/admin/ofertas/[id]/route";
 import * as avisos from "@/app/api/v1/obrix/admin/ofertas/[id]/avisos/route";
 import * as pruebasRuta from "@/app/api/v1/obrix/admin/pruebas/route";
-import * as ubicacion from "@/app/api/v1/obrix/local/ubicacion/route";
+import * as zonaLocal from "@/app/api/v1/obrix/local/zona/route";
 
 const req = (url: string, method = "GET", body?: unknown) =>
   new NextRequest(`http://localhost${url}`, {
@@ -175,24 +175,24 @@ describe("entorno de pruebas", () => {
   });
 });
 
-describe("ubicación del local", () => {
+describe("zona del local", () => {
   it("un COMERCIO guarda la de SU local; un ADMIN elige el local", async () => {
-    api.guardarUbicacionLocal.mockResolvedValue({ id: 1 });
+    api.guardarZonaLocal.mockResolvedValue({ id: 1 });
     como("COMERCIO", 1);
-    expect((await ubicacion.PUT(req("/x?localId=2", "PUT", { lat: -34.6, lng: -58.4 }))).status).toBe(200);
-    expect(api.guardarUbicacionLocal).toHaveBeenLastCalledWith(1, -34.6, -58.4);
+    expect((await zonaLocal.PUT(req("/x?localId=2", "PUT", { zona: "Baradero" }))).status).toBe(200);
+    expect(api.guardarZonaLocal).toHaveBeenLastCalledWith(1, "Baradero");
 
     como("ADMIN");
-    expect((await ubicacion.PUT(req("/x", "PUT", { lat: null, lng: null }))).status).toBe(400); // sin local
-    await ubicacion.PUT(req("/x?localId=2", "PUT", { lat: null, lng: null }));
-    expect(api.guardarUbicacionLocal).toHaveBeenLastCalledWith(2, null, null);
+    expect((await zonaLocal.PUT(req("/x", "PUT", { zona: "San Pedro" }))).status).toBe(400); // sin local
+    await zonaLocal.PUT(req("/x?localId=2", "PUT", { zona: "San Pedro" }));
+    expect(api.guardarZonaLocal).toHaveBeenLastCalledWith(2, "San Pedro");
   });
 
-  it("rechaza coordenadas que no son números; CLIENTE no entra", async () => {
+  it("solo zonas de la lista (sin coordenadas); CLIENTE no entra", async () => {
     como("COMERCIO", 1);
-    expect((await ubicacion.PUT(req("/x", "PUT", { lat: "a", lng: 1 }))).status).toBe(400);
-    expect((await ubicacion.PUT(req("/x", "PUT", { lat: 1 }))).status).toBe(400);
+    expect((await zonaLocal.PUT(req("/x", "PUT", { zona: "Palermo" }))).status).toBe(400);
+    expect((await zonaLocal.PUT(req("/x", "PUT", { lat: -34.6, lng: -58.4 }))).status).toBe(400);
     como("CLIENTE");
-    expect((await ubicacion.PUT(req("/x", "PUT", { lat: 1, lng: 1 }))).status).toBe(403);
+    expect((await zonaLocal.PUT(req("/x", "PUT", { zona: "Baradero" }))).status).toBe(403);
   });
 });

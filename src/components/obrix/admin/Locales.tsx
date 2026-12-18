@@ -53,7 +53,8 @@ export default function Locales() {
               </div>
             ),
           },
-          { title: 'Dirección', render: (_, l) => [l.direccion, l.localidad].filter(Boolean).join(', ') || '—' },
+          { title: 'Dirección', render: (_, l) => l.direccion || '—' },
+          { title: 'Zona', render: (_, l) => l.zona || '—' },
           {
             title: 'Titular',
             render: (_, l) =>

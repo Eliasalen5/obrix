@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 import { ROLES, type Role } from "@/lib/auth/constants";
@@ -129,12 +130,12 @@ export default function IngresarForm() {
       <div className="mt-6 flex flex-col gap-2 text-center text-sm text-zinc-600 dark:text-zinc-400">
         <p>
           ¿No tenés cuenta?{" "}
-          <a
+          <Link
             className="text-blue-600 hover:underline"
             href={agregarCallbackUrl("/registro/cliente", callbackCliente)}
           >
             Crear cuenta cliente
-          </a>
+          </Link>
         </p>
         <p>
           ¿Sos comercio?{" "}

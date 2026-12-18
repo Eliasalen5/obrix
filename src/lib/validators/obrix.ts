@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zonaSchema } from "@/lib/zonas";
 
 const entero = z.coerce.number().int().positive();
 
@@ -228,10 +229,7 @@ export const aceptarLoteSchema = z.object({
   ids: z.array(z.number().int().positive()).min(1).max(MAX_LOTE_REVISION),
 });
 
-export const ubicacionSchema = z.object({
-  lat: z.number().finite().nullable(),
-  lng: z.number().finite().nullable(),
-});
+export const zonaLocalSchema = z.object({ zona: zonaSchema });
 
 export const avisosSchema = z.object({
   textos: z.array(z.string().trim().min(1).max(300)).min(1).max(20),

@@ -37,7 +37,8 @@ export interface LocalConsola {
   id: string;
   nombre: string;
   direccion: string;
-  ubicacion: { lat: number; lng: number } | null;
+  /** Zona del local (texto de ZONAS). Solo se le recomienda a clientes de la misma zona. */
+  zona: string;
   ofertas: OfertaConsola[];
 }
 
@@ -60,7 +61,7 @@ export interface DefLocalDemo {
   nombre: string;
   rubro: string;
   direccion: string;
-  ubicacion: { lat: number; lng: number };
+  zona: string;
   factor: number;
   lineas: string[];
 }
@@ -84,7 +85,6 @@ export interface Motor {
   };
   datos: {
     locales: {
-      BARRIOS: Record<string, { lat: number; lng: number }>;
       definiciones(): DefLocalDemo[];
       precioDemo(def: DefLocalDemo, linea: string, r: ProductoNormalizado): number;
       stockDemo(localId: string, linea: string): boolean;

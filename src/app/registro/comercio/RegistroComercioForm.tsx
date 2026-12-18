@@ -6,17 +6,18 @@ import { useRouter } from "next/navigation";
 import { registroComercioSchema } from "@/lib/validators/auth";
 import { request } from "@/lib/api/httpClient";
 import FormField from "@/components/forms/FormField";
+import ZonaField from "@/components/forms/ZonaField";
 import { fieldErrors, focusFirstError } from "@/lib/forms/fieldErrors";
 
 type Campo =
   | "nombre" | "email" | "telefono" | "password" | "confirmPassword"
-  | "nombreLocal" | "razonSocial" | "cuit" | "direccion" | "localidad" | "telefonoLocal";
+  | "nombreLocal" | "razonSocial" | "cuit" | "direccion" | "zona" | "telefonoLocal";
 
 const CAMPOS_PASO_1: Campo[] = ["nombre", "email", "telefono", "password", "confirmPassword"];
 
 const VACIO: Record<Campo, string> = {
   nombre: "", email: "", telefono: "", password: "", confirmPassword: "",
-  nombreLocal: "", razonSocial: "", cuit: "", direccion: "", localidad: "", telefonoLocal: "",
+  nombreLocal: "", razonSocial: "", cuit: "", direccion: "", zona: "", telefonoLocal: "",
 };
 
 export default function RegistroComercioForm() {
@@ -114,7 +115,7 @@ export default function RegistroComercioForm() {
           {campo("razonSocial", "Razón social", { hint: "Opcional." })}
           {campo("cuit", "CUIT", { inputMode: "numeric", hint: "Opcional. Con o sin guiones." })}
           {campo("direccion", "Dirección", { autoComplete: "street-address", required: true })}
-          {campo("localidad", "Localidad", { required: true })}
+          <ZonaField id="zona" hint="Te mostramos a los clientes de esta zona." value={form.zona} onChange={(v) => setField("zona", v)} error={errores.zona} required />
           {campo("telefonoLocal", "Teléfono del comercio", { type: "tel", inputMode: "tel", hint: "Opcional. Si lo dejás vacío usamos el tuyo." })}
           {error && <p role="alert" aria-live="polite" className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-2">

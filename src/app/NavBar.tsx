@@ -15,12 +15,11 @@ import { ROLES, type Role } from "@/lib/auth/constants";
 import { EnlaceInactivo } from "@/components/ui/EnlaceInactivo";
 import {
   CATEGORIAS,
-  LOCALIDADES,
   linkCategoria,
   linkSubcategoria,
 } from "@/lib/catalogo/categorias";
-
-const UBICACION_KEY = "obrix:ubicacion";
+import { esZona, ZONAS } from "@/lib/zonas";
+import { useZona } from "@/components/cuenta/useZona";
 
 const PANEL_POR_ROL: Record<Role, string> = {
   [ROLES.CLIENTE]: "/cliente",
@@ -94,7 +93,7 @@ export default function NavBar() {
   const [cuentaOpen, setCuentaOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busquedaOpen, setBusquedaOpen] = useState(false);
-  const [ubicacion, setUbicacion] = useState("");
+  const { zona, cambiar: cambiarZonaGuardada } = useZona();
   const [consulta, setConsulta] = useState("");
   const [hydrated, setHydrated] = useState(false);
 
@@ -107,11 +106,6 @@ export default function NavBar() {
 
   useEffect(() => {
     setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    const guardada = window.localStorage.getItem(UBICACION_KEY);
-    if (guardada) setUbicacion(guardada);
   }, []);
 
   useEffect(() => {
@@ -150,9 +144,9 @@ export default function NavBar() {
     };
   }, []);
 
-  function cambiarUbicacion(valor: string) {
-    setUbicacion(valor);
-    window.localStorage.setItem(UBICACION_KEY, valor);
+  /** Con sesión cambia la zona del perfil; sin sesión, la recuerda en este navegador. */
+  function cambiarZona(valor: string) {
+    if (esZona(valor)) void cambiarZonaGuardada(valor);
   }
 
   function buscar(event: FormEvent<HTMLFormElement>) {
@@ -312,8 +306,8 @@ export default function NavBar() {
           </form>
 
           <div className="hidden items-center gap-2 lg:flex">
-            <label htmlFor="ubicacion-header" className="sr-only">
-              Ubicación
+            <label htmlFor="zona-header" className="sr-only">
+              Zona
             </label>
             <div className="flex items-center gap-1 rounded-full border border-neutral-600 px-3 py-1.5">
               <Icon className="h-4 w-4 text-obrix-orange">
@@ -329,15 +323,15 @@ export default function NavBar() {
                 />
               </Icon>
               <select
-                id="ubicacion-header"
-                value={ubicacion}
-                onChange={(event) => cambiarUbicacion(event.target.value)}
+                id="zona-header"
+                value={zona ?? ""}
+                onChange={(event) => cambiarZona(event.target.value)}
                 className="max-w-[8.5rem] bg-transparent text-sm text-obrix-white focus:outline-none [&>option]:text-obrix-black"
               >
                 <option value="">Elegí tu zona</option>
-                {LOCALIDADES.map((localidad) => (
-                  <option key={localidad} value={localidad}>
-                    {localidad}
+                {ZONAS.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
                   </option>
                 ))}
               </select>
@@ -619,21 +613,21 @@ export default function NavBar() {
 
               <div>
                 <label
-                  htmlFor="ubicacion-movil"
+                  htmlFor="zona-movil"
                   className="text-xs font-semibold uppercase tracking-wide text-neutral-500"
                 >
-                  Ubicación
+                  Zona
                 </label>
                 <select
-                  id="ubicacion-movil"
-                  value={ubicacion}
-                  onChange={(event) => cambiarUbicacion(event.target.value)}
+                  id="zona-movil"
+                  value={zona ?? ""}
+                  onChange={(event) => cambiarZona(event.target.value)}
                   className="mt-1 w-full rounded-xl border border-neutral-300 bg-obrix-white px-3 py-2 text-sm focus:border-obrix-orange focus:outline-none"
                 >
                   <option value="">Elegí tu zona</option>
-                  {LOCALIDADES.map((localidad) => (
-                    <option key={localidad} value={localidad}>
-                      {localidad}
+                  {ZONAS.map((z) => (
+                    <option key={z} value={z}>
+                      {z}
                     </option>
                   ))}
                 </select>

@@ -105,7 +105,7 @@ export default function Ficha({ id }: { id: number }) {
                 <>
                   <div>{o.local.nombre}</div>
                   <div className="obx-sec">
-                    {o.local.direccion}, {o.local.localidad}
+                    {[o.local.direccion, o.local.zona].filter(Boolean).join(' · ')}
                   </div>
                 </>
               ),

@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { registroClienteSchema } from "@/lib/validators/auth";
 import { request } from "@/lib/api/httpClient";
 import { agregarCallbackUrl, resolverCallbackUrl } from "@/lib/auth/callback";
 import FormField from "@/components/forms/FormField";
+import ZonaField from "@/components/forms/ZonaField";
+import { esZona, ZONA_GUARDADA_KEY } from "@/lib/zonas";
 import { fieldErrors, focusFirstError } from "@/lib/forms/fieldErrors";
 
 type Campo =
@@ -14,7 +17,8 @@ type Campo =
   | "email"
   | "telefono"
   | "password"
-  | "confirmPassword";
+  | "confirmPassword"
+  | "zona";
 
 export default function RegistroClienteForm() {
   const router = useRouter();
@@ -30,10 +34,17 @@ export default function RegistroClienteForm() {
     telefono: "",
     password: "",
     confirmPassword: "",
+    zona: "",
   });
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Si eligió zona en la barra antes de tener cuenta, se la precarga
+  useEffect(() => {
+    const guardada = window.localStorage.getItem(ZONA_GUARDADA_KEY);
+    if (esZona(guardada)) setForm((prev) => (prev.zona ? prev : { ...prev, zona: guardada }));
+  }, []);
 
   function setField(campo: Campo, value: string) {
     setForm((prev) => ({ ...prev, [campo]: value }));
@@ -55,6 +66,7 @@ export default function RegistroClienteForm() {
       telefono: form.telefono || undefined,
       password: form.password,
       confirmPassword: form.confirmPassword,
+      zona: form.zona,
     });
     if (!parsed.success) {
       const nextErrors = fieldErrors(parsed.error);
@@ -135,6 +147,14 @@ export default function RegistroClienteForm() {
           onChange={(value) => setField("telefono", value)}
           error={errores.telefono}
         />
+        <ZonaField
+          id="zona"
+          hint="Te recomendamos locales de tu zona. La podés cambiar después."
+          value={form.zona}
+          onChange={(value) => setField("zona", value)}
+          error={errores.zona}
+          required
+        />
         <FormField
           id="password"
           label="Contraseña"
@@ -171,12 +191,12 @@ export default function RegistroClienteForm() {
       </form>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         ¿Ya tenés cuenta?{" "}
-        <a
+        <Link
           className="text-blue-600 hover:underline"
           href={agregarCallbackUrl("/ingresar", callbackUrl)}
         >
           Ingresar
-        </a>
+        </Link>
       </p>
     </div>
   );

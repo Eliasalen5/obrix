@@ -141,21 +141,6 @@ export function linkSubcategoria(
   )}&subcategoria=${encodeURIComponent(subcategoria)}`;
 }
 
-export const LOCALIDADES = [
-  "CABA",
-  "GBA Norte",
-  "GBA Sur",
-  "GBA Oeste",
-  "La Plata",
-  "Córdoba",
-  "Rosario",
-  "Mendoza",
-  "Mar del Plata",
-  "Salta",
-  "Tucumán",
-  "Otra zona",
-];
-
 export const PROVINCIAS = [
   "Buenos Aires",
   "Ciudad Autónoma de Buenos Aires",

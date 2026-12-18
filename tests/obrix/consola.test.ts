@@ -8,6 +8,7 @@ import { motor, tamanioEnBase } from '@/lib/obrix/motor';
 import { catalogoParaConsola } from '@/lib/obrix/dominio/consola';
 import { leerStock, proponerMapeo, validarFilas } from '@/lib/obrix/dominio/importacion';
 import { proponerTipo } from '@/lib/obrix/dominio/tipificar';
+import { esZona } from '@/lib/zonas';
 
 vi.mock('@/lib/obrix/servidor/contexto', () => import('./almacen-memoria'));
 
@@ -20,9 +21,10 @@ describe('formato unificado con la Consola', () => {
     for (const t of datos.tipos) expect(datos.categorias.find((c) => c.id === t.categoriaId)?.nivel).toBe(3);
   });
 
-  it('el adaptador arma los 11 locales con ubicación y explica lo que deja afuera', () => {
+  it('el adaptador arma los 11 locales con su zona y explica lo que deja afuera', () => {
     expect(catalogo.locales).toHaveLength(11);
-    expect(catalogo.locales.every((l) => l.ubicacion)).toBe(true);
+    expect(catalogo.locales.every((l) => esZona(l.zona))).toBe(true);
+    expect(catalogo.resumen.every((r) => r.zona)).toBe(true);
     for (const l of catalogo.locales)
       for (const o of l.ofertas) {
         expect(datos.tipos.some((t) => t.id === o.tipoId)).toBe(true);
@@ -69,6 +71,56 @@ describe('formato unificado con la Consola', () => {
     for (const p of r.necesidades[0].productos) for (const l of p.locales) locales.add(l.localId);
     expect(locales.size).toBeGreaterThanOrEqual(3);
     expect(r.necesidades[0].productos.some((p: { locales: Array<{ stockSinConfirmar: boolean }> }) => p.locales.some((l) => l.stockSinConfirmar))).toBe(true);
+  });
+});
+
+describe('la recomendación espera la confirmación y usa solo la zona del cliente', () => {
+  const catalogo = catalogoParaConsola(crearDatosSemilla());
+  const conLista = () => {
+    const f = motor().flujoV2.crear({ sample: async () => null, locales: catalogo.locales });
+    f.cargarEjemplo('cuarto');
+    return f;
+  };
+
+  it('con la lista cerrada no recomienda solo: queda esperando la confirmación', () => {
+    const f = conLista();
+    expect(f.sesion.fase).toBe('confirmar');
+    expect(f.sesion.e4.resp).toBeNull();
+  });
+
+  it('al confirmar con una zona, solo entran los locales de esa zona', async () => {
+    const f = conLista();
+    const deCaba = new Set(catalogo.locales.filter((l) => l.zona === 'CABA').map((l) => l.id));
+    expect(deCaba.size).toBeGreaterThan(0);
+    expect(deCaba.size).toBeLessThan(catalogo.locales.length);
+    await f.confirmar('CABA', 'todo en un lugar');
+    expect(f.sesion.zona).toBe('CABA');
+    expect(f.sesion.e3.locales.length).toBeGreaterThan(0);
+    expect(f.sesion.e3.locales.every((l: { localId: string }) => deCaba.has(l.localId))).toBe(true);
+    // Sin IA no hay recomendación: queda para reintentar con la misma zona
+    expect(f.sesion.fase).toBe('confirmar');
+    expect(f.sesion.e4.error).toBeTruthy();
+  });
+
+  it('una zona sin locales lo dice y no recomienda nada', async () => {
+    const f = conLista();
+    await f.confirmar('Baradero');
+    expect(f.sesion.e3.locales).toHaveLength(0);
+    expect(f.sesion.fase).toBe('recomendado');
+    expect(f.sesion.e4.error).toMatch(/Baradero/);
+  });
+
+  it('sin zona no hay confirmación', async () => {
+    const f = conLista();
+    await f.confirmar('');
+    expect(f.sesion.fase).toBe('confirmar');
+    expect(f.sesion.zona).toBe('');
+  });
+
+  it('el asistente de la recomendación no habla de distancias', () => {
+    const O = motor();
+    expect(O.eleccionV2.CRITERIO.join(' ')).not.toMatch(/distancia|cerca/i);
+    expect(O.cubrir.distanciaKm).toBeUndefined();
   });
 });
 

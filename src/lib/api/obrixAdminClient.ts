@@ -44,7 +44,7 @@ export interface LocalAdmin {
   razonSocial: string;
   cuit: string;
   direccion: string;
-  localidad: string;
+  zona: string;
   telefono: string;
   estado: "pendiente" | "activo" | "suspendido";
   createdAt: string;

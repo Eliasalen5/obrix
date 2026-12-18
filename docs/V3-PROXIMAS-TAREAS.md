@@ -15,6 +15,8 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 | Mobile | No hay app mobile. Se ajusta la vista móvil (responsive) en v3. |
 | Planes, comisiones y pedidos | Se quitan de v2. |
 | Chat con imágenes | No se incluye. |
+| Ubicación (18/12/2026) | Zonas fijas en lugar de coordenadas: sin mapa, sin distancias. El cliente guarda su zona en el perfil (se pide en el registro) y el local la suya; la Consola solo recomienda locales de la zona del cliente (coincidencia exacta). Lista en `src/lib/zonas.ts`: las de antes más Baradero y San Pedro; se suman a demanda. |
+| Antes de recomendar (18/12/2026) | Con la lista cerrada, la Consola no recomienda sola: sin sesión pide crear cuenta o ingresar (el chat sigue en memoria y vuelve a `/cliente/proyecto`); con sesión pide confirmar, con la zona del perfil (se puede cambiar ahí y se guarda). |
 
 ## Funciones retiradas de v2 (qué había y dónde estaba)
 
@@ -39,13 +41,14 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 - `src/components/forms/SolicitudComercioForm.tsx` (771 líneas), `MapaConfirmacion.tsx` (Leaflet), `DireccionConAutocompletado.tsx` y `src/lib/services/geocoding.service.ts` (Google Places).
 - `src/app/registro/comercio/`, `src/app/(admin)/solicitudes-comercio/`, `src/app/(comercio)/comercio/perfil/`.
 - Variables: `GOOGLE_PLACES_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`.
-- Ojo: el comparador de Obrix puede necesitar ubicación del comercio (cercanía); decidir si se rescata solo lo mínimo.
+- Decidido (18/12/2026): no se rescata. El local elige una zona de la lista; no hay mapa ni coordenadas.
 
 ### Panel y secciones "pronto" del comercio
 - `ResumenComercio.tsx` (KPIs de pedidos) y enlaces sin página: clientes, sucursales, reportes, promociones, plan, estadísticas, asistente.
 
 ### Cercanía y ranking por distancia
 - Cotización ordenada por precio y distancia (haversine) con geolocalización del navegador y selector de localidad en `NavBar.tsx`.
+- Retirado también de la Consola (18/12/2026): coordenadas del local (`lat`/`lng`), barrios con coordenadas, distancia en km, opción "lo más cerca" y el criterio de distancia del asistente. Reemplazado por zonas (ver decisiones).
 
 ### API y plataforma
 - API versionada `/api/v1` con alias legacy `/api/*` (`src/proxy.ts`, headers `Deprecation`/`Link`).
@@ -66,13 +69,18 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 1. **Vista móvil**: ajustar todas las pantallas a móvil (navbar, tablas de carga, comparador, Consola).
 2. **Pedidos** (al reponerlos, volver a escribir también las preguntas de ayuda y los términos y la privacidad, hoy genéricos) sobre el modelo Obrix: precio congelado con vencimiento (48 h), aceptación del comercio, estados visibles para el cliente.
 3. **Planes y comisiones**: reponer si se mantiene el modelo comercial.
-4. **Alta de comercio con mapa**: el alta básica ya existe (`/registro/comercio`, el local queda pendiente hasta que el admin lo activa en `/dashboard/locales`); falta elegir la ubicación en un mapa para ordenar por cercanía.
+4. ~~**Alta de comercio con mapa**~~: descartado (18/12/2026). El alta (`/registro/comercio`) pide la zona del local de la lista fija y el comercio la cambia en "Datos del local".
 5. **Búsqueda por foto** (entrada por imagen) y chat con imágenes en la Consola.
 6. **Correcciones de seguridad (etapa v3)**: `npm audit` marca 9 vulnerabilidades, todas de `exceljs` (la usa solo el navegador, en la importación de listas de Excel). Resolver actualizando o reemplazando la librería, y volver a correr `npm audit` al cerrar.
 7. **Proveedor de IA de la Consola**: pasar del plan gratuito a uno pago o a Claude; evaluar costo, latencia y calidad. Los modelos gratuitos de OpenRouter estaban saturados y Gemma 4 por Google tarda ~50 s por turno. Revisar también el texto de la recomendación que arma el modelo (a veces repite el total) y la privacidad de los prompts en planes gratuitos.
 8. Del diseño de Obrix: actualización masiva de precios, aviso de precio viejo (más de 15 días), sustitutos, preguntas aclaratorias de la IA, lista por etapas.
 9. Rate limit compartido (Upstash) validado en producción.
 10. Revisar recetas y rendimientos con un maestro mayor de obra.
+11. **Zonas**: preguntas abiertas.
+    - ¿El cliente necesita poder ver locales de una zona vecina cuando en la suya falta algo? Hoy lo que no hay en su zona queda "no incluido".
+    - Los usuarios ya registrados (y los locales cargados antes) no tienen zona: la eligen en la tarjeta de confirmar o en "Datos del local". ¿Hace falta avisarles o pedirla al ingresar?
+    - "Otra zona" sigue en la lista: un local en "Otra zona" se recomienda a clientes en "Otra zona". ¿Se quita?
+    - Texto de cookies (`/cookies`): menciona la clave `ubicacion`; ahora la barra guarda `obrix:zona` (revisar junto con los legales).
 
 ## Registro de la limpieza (rama `feat/integracion-obrix-limpieza`)
 

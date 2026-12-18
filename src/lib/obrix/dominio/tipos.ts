@@ -19,12 +19,10 @@ export interface Local {
   id: Id;
   nombre: string;
   direccion: string;
-  localidad: string;
+  /** Zona del local (texto de ZONAS en src/lib/zonas.ts). La Consola lo recomienda a clientes de la misma zona. */
+  zona: string;
   telefono: string;
   mapeoExcel: MapeoColumnas | null;
-  /** Ubicación del local para la Consola (distancia al cliente). Se carga a mano. */
-  lat: number | null;
-  lng: number | null;
 }
 
 export interface Marca {

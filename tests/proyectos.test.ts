@@ -27,8 +27,9 @@ const valido = {
   resultado: {
     mensaje: "Te conviene este local",
     total: 100,
-    grupos: [{ local: "Pinturería", distanciaKm: 2, items: [{ nombre: "Látex", cantidad: 4, unidad: "L", producto: "X", envases: "1 × 4 L", subtotal: 100 }] }],
+    grupos: [{ local: "Pinturería", items: [{ nombre: "Látex", cantidad: 4, unidad: "L", producto: "X", envases: "1 × 4 L", subtotal: 100 }] }],
     sinElegir: [],
+    zona: "Baradero",
   },
 };
 const pedir = (cuerpo: unknown) => POST(new Request("http://x", { method: "POST", body: JSON.stringify(cuerpo) }) as never);

@@ -161,7 +161,7 @@ export default function QueVeLaConsola() {
       conAviso: datos?.conAviso.length ?? 0,
       sinStock: r.reduce((a, x) => a + x.sinStockConfirmado, 0),
       afuera: datos?.excluidas.length ?? 0,
-      sinUbicacion: r.filter((x) => !x.conUbicacion).length,
+      sinZona: r.filter((x) => !x.zona).length,
     };
   }, [datos]);
 
@@ -212,7 +212,7 @@ export default function QueVeLaConsola() {
           <Statistic title="Quedan afuera" value={totales.afuera} />
         </Col>
         <Col>
-          <Statistic title="Locales sin ubicación" value={totales.sinUbicacion} />
+          <Statistic title="Locales sin zona" value={totales.sinZona} />
         </Col>
       </Row>
       <Typography.Title level={5}>Por local</Typography.Title>
@@ -228,7 +228,7 @@ export default function QueVeLaConsola() {
             title: 'Local',
             render: (_, r) => (
               <>
-                {r.nombre} {!r.conUbicacion && <Tag color="red">Sin ubicación: no se calcula la distancia</Tag>}
+                {r.nombre} {r.zona ? <Tag>{r.zona}</Tag> : <Tag color="red">Sin zona: no le llega a ningún cliente</Tag>}
               </>
             ),
           },

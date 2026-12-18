@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { Categoria, Atributo, FilaImportacion, Id, Importacion, Local, MapeoColumnas, Marca, Oferta, Producto, Unidad } from "@/lib/obrix/dominio/tipos";
 import type { ofertaSchema, productoNuevoSchema } from "@/lib/validators/obrix";
 import type { PropuestaTipo } from "@/lib/obrix/dominio/tipificar";
+import type { Zona } from "@/lib/zonas";
 import type * as servidor from "@/lib/obrix/servidor/api";
 
 export type { ApiResult, ApiErrorDetail } from "./httpClient";
@@ -56,7 +57,7 @@ export function obrixLocalApi(localId?: Id) {
 
     sugerirTipo: (texto: string) => request<PropuestaTipo>(url("/tipos/sugerir", { texto })),
 
-    guardarUbicacion: (lat: number | null, lng: number | null) => request<Local>(url("/ubicacion"), json("PUT", { lat, lng })),
+    guardarZona: (zona: Zona) => request<Local>(url("/zona"), json("PUT", { zona })),
 
     guardarMapeo: (mapeo: MapeoColumnas) => request<MapeoColumnas>(url("/mapeo"), json("PUT", mapeo)),
     confirmarImportacion: (archivoNombre: string, mapeo: MapeoColumnas, filas: Record<string, string>[]) =>

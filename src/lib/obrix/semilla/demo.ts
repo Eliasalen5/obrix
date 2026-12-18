@@ -60,11 +60,9 @@ export function agregarLocalesDemo(datos: Datos, fecha: string): void {
       id: ++idLocal,
       nombre: def.nombre,
       direccion: def.direccion,
-      localidad: '',
+      zona: def.zona,
       telefono: '',
       mapeoExcel: null,
-      lat: def.ubicacion.lat,
-      lng: def.ubicacion.lng,
     };
     datos.locales.push(local);
     const codigos = new Set<string>();

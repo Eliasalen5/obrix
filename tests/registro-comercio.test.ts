@@ -21,7 +21,7 @@ import { registroComercioSchema } from "@/lib/validators/auth";
 
 const valido = {
   nombre: "Ana Pérez", email: "Ana@Ferre.com", telefono: "1155550000", password: "12345678", confirmPassword: "12345678",
-  nombreLocal: "Ferretería Ana", direccion: "Av. Siempre Viva 123", localidad: "CABA",
+  nombreLocal: "Ferretería Ana", direccion: "Av. Siempre Viva 123", zona: "Baradero",
 };
 const pedir = (cuerpo: unknown) =>
   POST(new Request("http://x/api", { method: "POST", body: JSON.stringify(cuerpo) }) as never);
@@ -40,6 +40,7 @@ describe("registroComercioSchema", () => {
     expect(registroComercioSchema.safeParse({ ...valido, confirmPassword: "otra-clave" }).success).toBe(false);
     expect(registroComercioSchema.safeParse({ ...valido, cuit: "123" }).success).toBe(false);
     expect(registroComercioSchema.safeParse({ ...valido, cuit: "20-12345678-9" }).success).toBe(true);
+    expect(registroComercioSchema.safeParse({ ...valido, zona: "Pueblo inventado" }).success).toBe(false);
   });
 });
 
@@ -47,7 +48,7 @@ describe("POST /api/v1/auth/registro-comercio", () => {
   it("crea el local PENDIENTE y el usuario COMERCIO ligado a ese local", async () => {
     const r = await pedir(valido);
     expect(r.status).toBe(201);
-    expect(localCreate.mock.calls[0][0].data).toMatchObject({ nombre: "Ferretería Ana", estado: "pendiente", telefono: "1155550000" });
+    expect(localCreate.mock.calls[0][0].data).toMatchObject({ nombre: "Ferretería Ana", estado: "pendiente", telefono: "1155550000", zona: "Baradero" });
     expect(usuarioCreate.mock.calls[0][0].data).toMatchObject({ email: "ana@ferre.com", rol: "COMERCIO", localId: 7 });
   });
 

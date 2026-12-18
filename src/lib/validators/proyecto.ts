@@ -16,10 +16,12 @@ export const resultadoSchema = z.object({
   mensaje: texto(3000),
   total: z.number().finite().nonnegative(),
   grupos: z
-    .array(z.object({ local: texto(200), distanciaKm: z.number().finite().nullable(), items: z.array(itemSchema).max(100) }))
+    .array(z.object({ local: texto(200), items: z.array(itemSchema).max(100) }))
     .min(1)
     .max(20),
   sinElegir: z.array(texto(400)).max(50),
+  /** Zona del cliente con la que se recomendó (los proyectos viejos no la tienen). */
+  zona: texto(80).optional(),
 });
 
 export const proyectoSchema = z.object({

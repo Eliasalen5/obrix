@@ -49,7 +49,8 @@ export interface OfertaConAviso {
 export interface ResumenLocalConsola {
   localId: Id;
   nombre: string;
-  conUbicacion: boolean;
+  /** Zona del local ("" si no cargó ninguna: no le llega a ningún cliente). */
+  zona: string;
   ofertas: number;
   incluidas: number;
   sinStockConfirmado: number;
@@ -67,10 +68,6 @@ export interface CatalogoConsola {
 
 export const idLocalConsola = (id: Id) => `local-${id}`;
 export const idOfertaConsola = (id: Id) => `oferta-${id}`;
-
-function direccion(l: Local): string {
-  return [l.direccion, l.localidad].filter(Boolean).join(', ');
-}
 
 export function catalogoParaConsola(datos: Datos): CatalogoConsola {
   const excluidas: OfertaExcluida[] = [];
@@ -133,7 +130,7 @@ export function catalogoParaConsola(datos: Datos): CatalogoConsola {
     resumen.push({
       localId: local.id,
       nombre: local.nombre,
-      conUbicacion: local.lat !== null && local.lng !== null,
+      zona: local.zona,
       ofertas: delLocal.length,
       incluidas: ofertas.length,
       sinStockConfirmado: ofertas.filter((x) => x.stock === null).length,
@@ -143,8 +140,8 @@ export function catalogoParaConsola(datos: Datos): CatalogoConsola {
     return {
       id: idLocalConsola(local.id),
       nombre: local.nombre,
-      direccion: direccion(local),
-      ubicacion: local.lat !== null && local.lng !== null ? { lat: local.lat, lng: local.lng } : null,
+      direccion: local.direccion,
+      zona: local.zona,
       ofertas,
     };
   });

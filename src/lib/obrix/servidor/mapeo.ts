@@ -49,8 +49,8 @@ export const TABLAS: Tabla[] = [
     clave: (l: Local) => l.id,
     leer: async (c) =>
       (await c.local.findMany()).map((r): Local => ({
-        id: r.id, nombre: r.nombre, direccion: r.direccion, localidad: r.localidad, telefono: r.telefono,
-        mapeoExcel: (r.mapeoExcel as MapeoColumnas | null) ?? null, lat: r.lat, lng: r.lng,
+        id: r.id, nombre: r.nombre, direccion: r.direccion, zona: r.zona, telefono: r.telefono,
+        mapeoExcel: (r.mapeoExcel as MapeoColumnas | null) ?? null,
       })),
     aDb: (l: Local) => ({ ...l, mapeoExcel: json(l.mapeoExcel) }),
   },

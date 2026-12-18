@@ -1098,15 +1098,12 @@ export function sugerirTipo(texto: string): Promise<PropuestaTipo> {
   return listo(proponerTipo(obtenerDatos(), texto));
 }
 
-export function guardarUbicacionLocal(localId: Id, lat: number | null, lng: number | null): Promise<Local> {
+/** Zona del local: la Consola solo lo recomienda a clientes de esa zona. La ruta ya valida que sea de la lista. */
+export function guardarZonaLocal(localId: Id, zona: string): Promise<Local> {
   return escribir((d) => {
     const local = d.locales.find((l) => l.id === localId);
     if (!local) throw new ErrorDeDatos('El local no existe.');
-    if ((lat === null) !== (lng === null)) throw new ErrorDeDatos('Cargá la latitud y la longitud, o ninguna de las dos.');
-    if (lat !== null && (!(Math.abs(lat) <= 90) || !(Math.abs(lng!) <= 180)))
-      throw new ErrorDeDatos('La latitud va de -90 a 90 y la longitud de -180 a 180.');
-    local.lat = lat;
-    local.lng = lng;
+    local.zona = zona;
     return local;
   });
 }

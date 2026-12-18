@@ -358,12 +358,10 @@ export async function cargarPruebas(codigos: string[], propias: FilaPrueba[]): P
       id: Math.max(siguienteId(d, 'locales'), ...d.locales.map((l) => l.id + 1)),
       nombre: NOMBRE_LOCAL_PRUEBAS,
       direccion: 'Av. Corrientes 1000',
-      localidad: 'CABA',
+      // Zona CABA: sus ofertas le llegan a los clientes de esa zona
+      zona: 'CABA',
       telefono: '',
       mapeoExcel: null,
-      // Con ubicación, para que sus ofertas le lleguen a la Consola
-      lat: -34.6037,
-      lng: -58.3816,
     };
     d.locales.push(local);
     return local.id;

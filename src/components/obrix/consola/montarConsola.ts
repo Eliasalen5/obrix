@@ -5,6 +5,7 @@
 import type { CatalogoConsola } from '@/lib/obrix/dominio/consola';
 import type { ProyectoInput } from '@/lib/validators/proyecto';
 import { motor } from '@/lib/obrix/motor';
+import { esZona, ZONAS, type Zona } from '@/lib/zonas';
 import './consola.css';
 
 const esc = (s: unknown) =>
@@ -56,7 +57,7 @@ let guardada: { firma: string; F: any; escritos: Set<string>; clave: string; env
 
 function firmaCatalogo(c: CatalogoConsola): string {
   return c.locales
-    .map((l) => `${l.id}@${l.ubicacion ? l.ubicacion.lat + ',' + l.ubicacion.lng : '-'}:` + l.ofertas.map((o) => `${o.id}=${o.precio}/${o.stock}/${o.tipoId}/${(o.avisos ?? []).join('|')}`).join(';'))
+    .map((l) => `${l.id}@${l.zona}:` + l.ofertas.map((o) => `${o.id}=${o.precio}/${o.stock}/${o.tipoId}/${(o.avisos ?? []).join('|')}`).join(';'))
     .join('|');
 }
 
@@ -78,14 +79,36 @@ function loguear(sesion: any) {
   }
 }
 
+/** Quién usa la Consola: decide qué pide antes de recomendar (registrarse, o confirmar con su zona). */
+export interface CuentaConsola {
+  /** false mientras se averigua la sesión y la zona. */
+  lista: boolean;
+  logueado: boolean;
+  /** Zona del perfil (null si todavía no eligió). */
+  zona: Zona | null;
+  /** Guarda la zona en el perfil. */
+  cambiarZona: (zona: Zona) => Promise<boolean>;
+  /** Va a otra página sin recargar (el chat sigue en memoria). */
+  navegar: (url: string) => void;
+}
+
+/** Adónde vuelve quien se registra o ingresa desde la Consola: el asistente del cliente, con el chat intacto. */
+export const VOLVER_A_CONSOLA = '/cliente/proyecto';
+
+export interface OpcionesConsola {
+  /** Se lee en cada repintado: la sesión y la zona pueden cambiar con la Consola montada (ver repintarConsola). */
+  cuenta: () => CuentaConsola;
+  alGuardar?: (proyecto: ProyectoInput) => Promise<boolean>;
+}
+
+/** Vuelve a pintar la Consola montada (por ejemplo, cuando cambia la sesión o la zona del perfil). */
+export function repintarConsola() {
+  avisar();
+}
+
 /** Arma la Consola dentro de `raiz`. Devuelve una función para desmontarla. */
-export function montarConsola(
-  raiz: HTMLElement,
-  catalogo: CatalogoConsola,
-  alGuardar?: (proyecto: ProyectoInput) => Promise<boolean>,
-): () => void {
+export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cuenta, alGuardar }: OpcionesConsola): () => void {
   const O = motor() as any;
-  const BARRIOS: Record<string, { lat: number; lng: number }> = O.datos.locales.BARRIOS;
   const LOCALES = catalogo.locales;
   // Avisos de los controles del catálogo, por oferta: la oferta llega igual, con el aviso a la vista
   const AVISOS = new Map<string, string[]>(LOCALES.flatMap((l) => l.ofertas.filter((o) => o.avisos?.length).map((o) => [o.id, o.avisos!] as [string, string[]])));
@@ -127,7 +150,7 @@ export function montarConsola(
       l.grupos
         .map(
           (g: any) =>
-            `<div class="local"><h4>${esc(g.local)}<span>${g.distanciaKm != null ? num(g.distanciaKm) + ' km' : ''}</span></h4>` +
+            `<div class="local"><h4>${esc(g.local)}<span>${esc(g.direccion || '')}</span></h4>` +
             g.items
               .map(
                 (it: any) =>
@@ -141,7 +164,7 @@ export function montarConsola(
             `</div>`,
         )
         .join('') +
-      `<div class="total"><span>Total · ${l.locales === 1 ? '1 local' : l.locales + ' locales'}</span><span>${pesos(l.total)}</span></div>` +
+      `<div class="total"><span>Total · ${l.locales === 1 ? '1 local' : l.locales + ' locales'}${S.zona ? ' · ' + esc(S.zona) : ''}</span><span>${pesos(l.total)}</span></div>` +
       (v.sinElegir.length ? `<p class="nota" style="margin-top:8px">No incluido: ${esc(v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`).join('; '))}</p>` : '')
     );
   }
@@ -175,18 +198,7 @@ export function montarConsola(
     S.turnos
       .filter(([r]: any) => r !== 'nota')
       .forEach(([r, x]: any, idx: number) => burbuja(r === 'hola' ? 'ia' : r, x, `${idx}:${r}:${x}`));
-    if (S.fase === 'ubicacion' && !S.ocupado) {
-      const err = S.e4.error ? `<p style="color:var(--bad)">${esc(S.e4.error)}</p>${S.ubicacion ? `<button class="prim" type="button" data-id="reint">Reintentar</button>` : ''}` : '';
-      bloque(`<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p>Para decirte dónde te conviene comprar, ¿dónde estás?</p>${err}
-        <label class="campo">Barrio<select data-id="barrio"><option value="">Elegí tu barrio…</option>${Object.keys(BARRIOS)
-          .map((b) => `<option${S.ubicacion && S.ubicacion.etiqueta === b ? ' selected' : ''}>${esc(b)}</option>`)
-          .join('')}</select></label>
-        <p class="o">o</p>
-        <label class="campo">Coordenadas (por ejemplo, copiadas de un mapa)<input data-id="coords" inputmode="decimal" placeholder="-34.588, -58.430"></label>
-        <label class="campo">¿Algo que prefieras? (opcional)<input data-id="pref" placeholder="lo más cerca, todo en un lugar, no tengo auto…" value="${esc(S.preferencia)}"></label>
-        <p data-id="uerr" style="color:var(--bad);margin:8px 0 0"></p>
-        <div style="margin-top:10px"><button class="prim" type="button" data-id="ubicar">Ver dónde comprar</button></div></div>`, 'ubicacion');
-    }
+    if (S.fase === 'confirmar' && !S.ocupado) bloque(tarjetaConfirmar(), 'confirmar');
     const v = F.vista();
     if (v && S.fase === 'recomendado') {
       burbuja('ia', v.mensaje, `rec:${v.mensaje}`);
@@ -212,27 +224,50 @@ export function montarConsola(
     $('txt').disabled = S.ocupado;
     $('enviar').disabled = S.ocupado || !$('txt').value.trim();
     $('form').setAttribute('aria-busy', String(S.ocupado));
-    if (!S.ocupado && !bloquear && S.fase !== 'ubicacion' && document.activeElement === document.body) $('txt').focus({ preventScroll: true });
-    if ($('ubicar')) {
-      $('ubicar').onclick = () => {
-        const b = $('barrio').value,
-          c = $('coords').value.trim(),
-          pref = $('pref').value;
-        if (c) {
-          const m = c.match(/(-?\d+(?:[.,]\d+)?)[\s,;]+(-?\d+(?:[.,]\d+)?)/);
-          const lat = m && Number(m[1].replace(',', '.')),
-            lng = m && Number(m[2].replace(',', '.'));
-          if (!m || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
-            $('uerr').textContent = 'No entendí las coordenadas: escribí latitud y longitud, por ejemplo -34.588, -58.430.';
-            return;
-          }
-          F.ubicar({ lat, lng }, `coordenadas ${lat.toFixed(4)}, ${lng.toFixed(4)}`, pref);
-        } else if (b) F.ubicar({ ...BARRIOS[b] }, b, pref);
-        else $('uerr').textContent = 'Elegí un barrio o escribí coordenadas.';
-      };
-    }
+    if (!S.ocupado && !bloquear && S.fase !== 'confirmar' && document.activeElement === document.body) $('txt').focus({ preventScroll: true });
+    if ($('confirmar')) $('confirmar').onclick = confirmar;
+    if ($('registrarse')) $('registrarse').onclick = () => cuenta().navegar(`/registro/cliente?callbackUrl=${encodeURIComponent(VOLVER_A_CONSOLA)}`);
+    if ($('ingresar')) $('ingresar').onclick = () => cuenta().navegar(`/ingresar?callbackUrl=${encodeURIComponent(VOLVER_A_CONSOLA)}`);
     if ($('reint')) $('reint').onclick = () => F.reintentar();
     guardarSiHayResultado();
+  }
+
+  /** Antes de recomendar: sin sesión pide registrarse (o ingresar); con sesión pide confirmar con la zona del perfil. */
+  function tarjetaConfirmar(): string {
+    const error = S.e4.error ? `<p style="color:var(--bad)">${esc(S.e4.error)}</p>${S.zona ? `<button class="prim" type="button" data-id="reint">Reintentar</button>` : ''}` : '';
+    if (!cuenta().lista) return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p class="nota">Un momento…</p></div>`;
+    if (!cuenta().logueado)
+      return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3>
+        <p>Para recomendarte dónde comprar, creá tu cuenta gratis o ingresá. Tu conversación no se pierde.</p>
+        <div class="acciones"><button class="prim" type="button" data-id="registrarse">Crear cuenta</button><button class="ghost" type="button" data-id="ingresar">Ya tengo cuenta</button></div></div>`;
+    const zona = cuenta().zona ?? (esZona(S.zona) ? S.zona : null);
+    return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p>¿Te recomiendo dónde comprar? Busco solo en locales de tu zona.</p>${error}
+        <label class="campo">Tu zona<select data-id="zona"><option value="">Elegí tu zona…</option>${ZONAS.map((z) => `<option${z === zona ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select></label>
+        <p class="nota">${cuenta().zona ? 'Es la zona de tu perfil. Si la cambiás, la actualizamos.' : 'Todavía no tenés zona: la guardamos en tu perfil.'}</p>
+        <label class="campo">¿Algo que prefieras? (opcional)<input data-id="pref" placeholder="todo en un lugar, lo más barato, no tengo auto…" value="${esc(S.preferencia)}"></label>
+        <p data-id="uerr" style="color:var(--bad);margin:8px 0 0"></p>
+        <div style="margin-top:10px"><button class="prim" type="button" data-id="confirmar">Recomendarme</button></div></div>`;
+  }
+
+  async function confirmar() {
+    const zona = $('zona').value,
+      pref = $('pref').value;
+    if (!esZona(zona)) {
+      $('uerr').textContent = 'Elegí tu zona.';
+      return;
+    }
+    if (zona !== cuenta().zona) {
+      $('confirmar').disabled = true;
+      const ok = await cuenta().cambiarZona(zona).catch(() => false);
+      if (!ok) {
+        if (vivo) {
+          $('confirmar').disabled = false;
+          $('uerr').textContent = 'No se pudo guardar tu zona. Probá de nuevo.';
+        }
+        return;
+      }
+    }
+    F.confirmar(zona, pref);
   }
 
   /** Guarda el proyecto cuando hay recomendación; si cambia (otra opción, otro pedido), lo actualiza. */
@@ -251,10 +286,10 @@ export function montarConsola(
         total: v.lista.total,
         grupos: v.lista.grupos.map((g: any) => ({
           local: g.local,
-          distanciaKm: g.distanciaKm ?? null,
           items: g.items.map((it: any) => ({ nombre: it.nombre, cantidad: it.cantidad, unidad: it.unidad, producto: it.producto, envases: it.envases, subtotal: it.subtotal })),
         })),
         sinElegir: v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`.slice(0, 400)),
+        ...(S.zona ? { zona: String(S.zona).slice(0, 80) } : {}),
       },
     };
     const huella = JSON.stringify(proyecto);

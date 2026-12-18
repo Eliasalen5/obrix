@@ -26,7 +26,8 @@ export default async function ProyectoPage({ params }: { params: Promise<{ id: s
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">{proyecto.titulo}</h1>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        {fecha(proyecto.updatedAt)} · precios de ese día, pueden haber cambiado
+        {fecha(proyecto.updatedAt)}
+        {resultado.zona ? ` · ${resultado.zona}` : ""} · precios de ese día, pueden haber cambiado
       </p>
 
       <section className="mt-6 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
@@ -35,7 +36,6 @@ export default async function ProyectoPage({ params }: { params: Promise<{ id: s
           <div key={i} className="mt-4">
             <h2 className="flex justify-between gap-3 border-b-2 border-current pb-1 font-semibold">
               <span>{g.local}</span>
-              {g.distanciaKm != null && <span className="text-sm font-normal opacity-70">{numero(g.distanciaKm)} km</span>}
             </h2>
             <ul>
               {g.items.map((it, j) => (
