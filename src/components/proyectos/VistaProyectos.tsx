@@ -116,7 +116,7 @@ function Panel({ proyectos, chat, sinGuardar, pathname, alNuevo, alElegir }: Pan
   }, [proyectos, busqueda]);
 
   /** El proyecto del chat en curso se abre en el chat, donde se puede seguir; los demás, como quedaron guardados. */
-  const destino = (p: ProyectoDelPanel) => (p.clave === chat?.clave ? VOLVER_A_CONSOLA : `/cliente/proyectos/${p.id}`);
+  const destino = (p: ProyectoDelPanel) => (p.clave === chat?.clave ? VOLVER_A_CONSOLA : `${VOLVER_A_CONSOLA}/${p.id}`);
   const actual = (href: string) => (pathname === href ? ("page" as const) : undefined);
 
   return (

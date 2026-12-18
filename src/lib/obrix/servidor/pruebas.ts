@@ -362,6 +362,7 @@ export async function cargarPruebas(codigos: string[], propias: FilaPrueba[]): P
       zona: 'CABA',
       telefono: '',
       mapeoExcel: null,
+      estado: 'activo', // si no, sus ofertas no le llegarían a la Consola
     };
     d.locales.push(local);
     return local.id;

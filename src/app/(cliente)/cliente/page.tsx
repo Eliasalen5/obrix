@@ -1,5 +1,14 @@
 import Link from "next/link";
 
+const ACCIONES = [
+  {
+    href: "/cliente/proyecto",
+    titulo: "Proyectos",
+    texto: "Contá qué necesitás y recibí dónde comprar. Tus recomendaciones anteriores quedan guardadas ahí.",
+  },
+  { href: "/cliente/pedidos", titulo: "Mis pedidos", texto: "Lo que le pediste a cada local y la nota que le dejaste." },
+];
+
 export default function ClientePanel() {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -9,24 +18,16 @@ export default function ClientePanel() {
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Link
-          href="/cliente/proyecto"
-          className="rounded-xl border border-zinc-200 p-5 transition-colors hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
-        >
-          <h2 className="font-medium">Nuevo proyecto</h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Contá qué necesitás y generá una cotización comparada.
-          </p>
-        </Link>
-        <Link
-          href="/cliente/proyectos"
-          className="rounded-xl border border-zinc-200 p-5 transition-colors hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
-        >
-          <h2 className="font-medium">Mis proyectos</h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Tus recomendaciones anteriores y la conversación de cada una.
-          </p>
-        </Link>
+        {ACCIONES.map((a) => (
+          <Link
+            key={a.href}
+            href={a.href}
+            className="block rounded-xl border border-zinc-200 p-5 transition-colors hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
+          >
+            <h2 className="font-medium">{a.titulo}</h2>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{a.texto}</p>
+          </Link>
+        ))}
       </div>
     </div>
   );

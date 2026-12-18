@@ -18,6 +18,7 @@ import {
   rutaCategoria,
   validarAtributos,
   atributosFaltantes,
+  datosVisibles,
 } from '../dominio/catalogo';
 import { clasificadorPorReglas, mejoresCandidatos, proponerParaOferta } from '../dominio/emparejamiento';
 import { extraerCantidad } from '../dominio/extraerCantidad';
@@ -154,6 +155,7 @@ export function buscarParecidos(localId: Id, texto: string): Promise<ProductoPar
     const p = d.productos.find((x) => x.gtin === soloDigitos);
     return listo(p ? [armar(p, 'Mismo código de barras')] : []);
   }
+  // Con todos los locales, también los suspendidos: acá se busca el producto en el catálogo, no dónde comprarlo
   const porBusqueda = calcularBusqueda(d, { texto: t })
     .resultados.slice(0, 5)
     .map((r) => armar(r.producto, r.coincidePorSinonimo ? 'Coincide por sinónimo' : 'Coincide por nombre'));
@@ -1023,7 +1025,7 @@ export function eliminarSinonimo(id: Id): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export function buscar(filtros: FiltrosBusqueda) {
-  return listo(calcularBusqueda(obtenerDatos(), filtros));
+  return listo(calcularBusqueda(datosVisibles(obtenerDatos()), filtros));
 }
 
 export interface FichaProducto {
@@ -1035,7 +1037,7 @@ export interface FichaProducto {
 }
 
 export function obtenerFicha(productoId: Id): Promise<FichaProducto | null> {
-  const d = obtenerDatos();
+  const d = datosVisibles(obtenerDatos());
   const producto = d.productos.find((p) => p.id === productoId);
   if (!producto) return listo(null);
   return listo({
@@ -1043,12 +1045,17 @@ export function obtenerFicha(productoId: Id): Promise<FichaProducto | null> {
     marca: marcaPorId(d, producto.marcaId)?.nombre ?? null,
     ruta: rutaCategoria(d, producto.categoriaId),
     atributos: atributosDeCategoria(d, producto.categoriaId).map((atributo) => ({ atributo, valor: producto.atributos[atributo.clave] })),
-    ofertas: ofertasDeProducto(d, productoId).map((oferta) => ({ oferta, local: d.locales.find((l) => l.id === oferta.localId)! })),
+    ofertas: ofertasDeProducto(d, productoId).map((oferta) => {
+      // La ficha es pública: no lleva el estado del local
+      const { estado: _estado, ...local } = d.locales.find((l) => l.id === oferta.localId)!;
+      void _estado;
+      return { oferta, local };
+    }),
   });
 }
 
 export function obtenerAlternativas(productoId: Id) {
-  return listo(calcularAlternativas(obtenerDatos(), productoId));
+  return listo(calcularAlternativas(datosVisibles(obtenerDatos()), productoId));
 }
 
 export function obtenerFichas(ids: Id[]): Promise<FichaProducto[]> {

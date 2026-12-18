@@ -20,7 +20,7 @@ async function guardarProyecto(proyecto: ProyectoInput): Promise<boolean> {
 
 /**
  * El asistente de Obrix: chat con la IA + lista de compra por local, armado con el catálogo revisado.
- * `plena`: ocupa todo el alto disponible (vista de proyectos); sin eso es una tarjeta (portada).
+ * `plena`: ocupa todo el alto disponible (vista de proyectos); sin eso va dentro de una tarjeta (portada). El diseño es el mismo.
  * Antes de recomendar pide registrarse (sin sesión) o confirmar con la zona del perfil (con sesión).
  */
 export default function Consola({ plena = false }: { plena?: boolean }) {

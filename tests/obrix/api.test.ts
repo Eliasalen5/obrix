@@ -160,3 +160,27 @@ describe('importación y revisión', () => {
     expect(obtenerDatos().ofertas.find((o) => o.id === sellador.oferta.id)!.productoId).toBe(destino.id);
   });
 });
+
+describe('un local suspendido no se le muestra al cliente', () => {
+  it('sale del buscador, la ficha, el comparador y las alternativas, pero el producto se puede seguir cargando', async () => {
+    const d = obtenerDatos();
+    const producto = d.productos.find((p) => p.nombre === 'Tarugo nylon 8 mm con tope')!;
+    const [uno, ...otros] = d.locales;
+    const encontrar = async () => (await api.buscar({ texto: 'taco 8' })).resultados.find((r) => r.producto.id === producto.id);
+    expect((await encontrar())!.cantidadLocales).toBe(3);
+
+    uno.estado = 'suspendido';
+    expect((await encontrar())!.cantidadLocales).toBe(2);
+    expect((await api.buscar({ localIds: [uno.id] })).resultados).toEqual([]);
+    expect((await api.buscar({})).facetas.locales.some((f) => f.valor === String(uno.id))).toBe(false);
+    const [ficha] = await api.obtenerFichas([producto.id]);
+    expect(ficha.ofertas.map((o) => o.local.id)).not.toContain(uno.id);
+    expect((await api.obtenerAlternativas(producto.id)).flatMap((r) => r.ofertas).some((o) => o.localId === uno.id)).toBe(false);
+
+    // Si nadie activo lo vende: no está en el buscador, la ficha abre sin precios y un comercio lo encuentra igual para cargarlo
+    for (const l of otros) l.estado = 'pendiente';
+    expect(await encontrar()).toBeUndefined();
+    expect((await api.obtenerFicha(producto.id))!.ofertas).toEqual([]);
+    expect((await api.buscarParecidos(uno.id, 'taco 8')).some((p) => p.producto.id === producto.id)).toBe(true);
+  });
+});

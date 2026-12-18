@@ -39,16 +39,15 @@ function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
   if (role === ROLES.CLIENTE) {
     return [
       { href: "/cliente", label: "Mi panel" },
-      { href: "/cliente/proyecto", label: "Nuevo proyecto" },
-      { href: "/cliente/proyectos", label: "Mis proyectos" },
-      { href: "/cliente/pedidos", label: "Mis pedidos", inactivo: true },
+      { href: "/cliente/proyecto", label: "Proyectos" },
+      { href: "/cliente/pedidos", label: "Mis pedidos" },
     ];
   }
   if (role === ROLES.COMERCIO) {
     return [
       { href: "/comercio", label: "Panel de comercio" },
       { href: "/comercio/ofertas", label: "Mis productos" },
-      { href: "/comercio/pedidos", label: "Pedidos recibidos", inactivo: true },
+      { href: "/comercio/pedidos", label: "Pedidos recibidos" },
     ];
   }
   if (role === ROLES.ADMIN) {

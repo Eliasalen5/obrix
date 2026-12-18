@@ -2,7 +2,7 @@ import { numero, pesos } from "@/lib/proyectos/formato";
 import type { ResultadoProyecto } from "@/lib/validators/proyecto";
 
 /** La recomendación tal como se guardó. Mismo marcado que `listaHTML` en montarConsola.ts: si cambia uno, cambia el otro. */
-export default function RecomendacionGuardada({ resultado: r }: { resultado: ResultadoProyecto }) {
+export default function RecomendacionGuardada({ resultado: r, children }: { resultado: ResultadoProyecto; children?: React.ReactNode }) {
   const varios = r.grupos.length > 1;
   return (
     <div className="m ia tarjeta rec">
@@ -55,6 +55,7 @@ export default function RecomendacionGuardada({ resultado: r }: { resultado: Res
           </ul>
         </section>
       )}
+      {children}
     </div>
   );
 }

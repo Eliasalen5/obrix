@@ -13,12 +13,13 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 | Alcance | Solo funciones de Obrix: carga de productos por local (manual y Excel), catálogo y revisión, buscador y comparador para clientes, y la Consola (chat de necesidades con recomendación). |
 | IA | La Consola usa un LLM en dos etapas (necesidades y recomendación); las cuentas y la elección de productos son código. Proveedor: Google AI Studio (`gemini-3.1-flash-lite`) u OpenRouter, por variables de entorno. |
 | Mobile | No hay app mobile. Se ajusta la vista móvil (responsive) en v3. |
-| Planes, comisiones y pedidos | Se quitan de v2. |
+| Planes y comisiones | Se quitan de v2. |
 | Chat con imágenes | No se incluye. |
 | Ubicación (18/12/2026) | Zonas fijas en lugar de coordenadas: sin mapa, sin distancias. El cliente guarda su zona en el perfil (se pide en el registro) y el local la suya; la Consola solo recomienda locales de la zona del cliente (coincidencia exacta). Lista en `src/lib/zonas.ts`: las de antes más Baradero y San Pedro; se suman a demanda. |
 | Antes de recomendar (18/12/2026) | Con la lista cerrada, la Consola no recomienda sola: sin sesión pide crear cuenta o ingresar (el chat queda guardado en la pestaña y vuelve a `/cliente/proyecto`); con sesión pide confirmar, con la zona del perfil (se puede cambiar ahí y se guarda). |
 | Chat y registro (18/12/2026) | El chat en curso se guarda en la pestaña y es el mismo en la portada y en `/cliente/proyecto`. Quien se registra con la lista cerrada vuelve a `/cliente/proyecto` y recibe la recomendación con la zona del registro, sin confirmar otra vez; quien ingresa con su cuenta confirma la zona. Al salir de la cuenta el chat deja de verse. |
-| Vista de proyectos (18/12/2026) | `/cliente/proyecto` y `/cliente/proyectos/**` comparten un panel izquierdo (cajón en celular) con el chat en curso, el historial por fecha, buscador y "Nuevo proyecto"; van sin pie de página. Un proyecto guardado se abre tal como quedó, solo lectura; el del chat en curso se puede seguir. Un chat sin recomendación no se guarda en la base: al empezar otro se pregunta antes. |
+| Vista de proyectos (18/12/2026) | Una sola página, "Proyectos" (`/cliente/proyecto`; un guardado se abre en `/cliente/proyecto/[id]`), con un panel izquierdo (cajón en celular) con el chat en curso, el historial por fecha, buscador y "Nuevo proyecto"; va sin pie de página. Un proyecto guardado se abre tal como quedó, solo lectura; el del chat en curso se puede seguir. Un chat sin recomendación no se guarda en la base: al empezar otro se pregunta antes. El chat de la portada usa el mismo diseño, dentro de una tarjeta y sin panel. |
+| Pedidos (18/12/2026) | Vuelven, sobre el modelo de Obrix. En la recomendación (chat o proyecto guardado) hay un solo botón: "Realizar pedido al local". Crea un pedido por local, todos o ninguno, con los precios de la base en ese momento; si cambiaron, lo avisa y se pide con el total nuevo. El pedido es una foto y repetirlo no lo duplica. El cliente lo ve en `/cliente/pedidos` y ahí edita su nota cuando quiere; el local lo ve en `/comercio/pedidos` con el nombre y el teléfono del cliente (o el email si no cargó teléfono). Sin estados, aceptación ni cancelación todavía. La Consola, el buscador, la ficha y el comparador solo muestran locales activos: uno pendiente o suspendido no recibe pedidos. |
 
 ## Funciones retiradas de v2 (qué había y dónde estaba)
 
@@ -69,7 +70,7 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 ## Próximas tareas v3
 
 1. **Vista móvil**: ajustar todas las pantallas a móvil (navbar, tablas de carga, comparador, Consola).
-2. **Pedidos** (al reponerlos, volver a escribir también las preguntas de ayuda y los términos y la privacidad, hoy genéricos) sobre el modelo Obrix: precio congelado con vencimiento (48 h), aceptación del comercio, estados visibles para el cliente.
+2. **Pedidos**: hechos en su versión básica (ver decisiones). Falta definir estados, aceptación del comercio, cancelación, vencimiento del precio (48 h) y avisos por email. Falta también actualizar las preguntas de ayuda, los términos y la privacidad, hoy genéricos.
 3. **Planes y comisiones**: reponer si se mantiene el modelo comercial.
 4. ~~**Alta de comercio con mapa**~~: descartado (18/12/2026). El alta (`/registro/comercio`) pide la zona del local de la lista fija y el comercio la cambia en "Datos del local".
 5. **Búsqueda por foto** (entrada por imagen) y chat con imágenes en la Consola.

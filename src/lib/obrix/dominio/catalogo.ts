@@ -1,5 +1,16 @@
 import { normalizarTexto } from './normalizar';
-import type { Atributo, Atributos, Categoria, Datos, Id, Marca, Producto, Sinonimo } from './tipos';
+import type { Atributo, Atributos, Categoria, Datos, Id, Local, Marca, Producto, Sinonimo } from './tipos';
+
+/** Solo un local activo se le muestra al cliente. Sin dato de estado cuenta como activo. */
+export const localActivo = (l: Local): boolean => (l.estado ?? 'activo') === 'activo';
+
+/** Los datos como los ve el cliente: sin los locales pendientes o suspendidos ni sus ofertas. */
+export function datosVisibles(datos: Datos): Datos {
+  const locales = datos.locales.filter(localActivo);
+  if (locales.length === datos.locales.length) return datos;
+  const ids = new Set(locales.map((l) => l.id));
+  return { ...datos, locales, ofertas: datos.ofertas.filter((o) => ids.has(o.localId)) };
+}
 
 export function categoriaPorId(datos: Datos, id: Id | null | undefined): Categoria | undefined {
   return id == null ? undefined : datos.categorias.find((c) => c.id === id);

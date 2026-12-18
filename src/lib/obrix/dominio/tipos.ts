@@ -23,6 +23,8 @@ export interface Local {
   zona: string;
   telefono: string;
   mapeoExcel: MapeoColumnas | null;
+  /** Solo un local activo se recomienda y recibe pedidos. Sin dato (los de la semilla en memoria) cuenta como activo. */
+  estado?: string;
 }
 
 export interface Marca {

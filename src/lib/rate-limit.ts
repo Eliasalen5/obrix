@@ -310,3 +310,11 @@ export function resolveRegistroLimitPerMin(
   if (!Number.isFinite(raw) || raw <= 0) return REGISTRO_LIMIT_PER_MIN;
   return Math.floor(raw);
 }
+
+/** Pedidos de compra, por usuario: cada uno le llega a un local. */
+export const pedidoRateLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  prefix: "obrix:rl:pedido",
+  onStoreError: "allow",
+});

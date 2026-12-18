@@ -13,6 +13,12 @@ const itemSchema = z.object({
   sobra: texto(80).optional(),
   /** Lo que conviene confirmar con el local antes de comprar. */
   aviso: texto(1000).optional(),
+  /** Qué ofertas son y cuántos envases de cada una: con esto se arma el pedido (los proyectos viejos no lo tienen). */
+  lineas: z
+    .array(z.object({ ofertaId: z.number().int().positive(), packs: z.number().int().positive().max(1_000_000) }))
+    .min(1)
+    .max(20)
+    .optional(),
 });
 
 /** La recomendación tal como la vio el cliente (una foto: no cambia si después cambian los precios). */
@@ -20,7 +26,7 @@ export const resultadoSchema = z.object({
   mensaje: texto(3000),
   total: z.number().finite().nonnegative(),
   grupos: z
-    .array(z.object({ local: texto(200), direccion: texto(300).optional(), items: z.array(itemSchema).max(100) }))
+    .array(z.object({ local: texto(200), localId: z.number().int().positive().optional(), direccion: texto(300).optional(), items: z.array(itemSchema).max(100) }))
     .min(1)
     .max(20),
   sinElegir: z.array(texto(400)).max(50),

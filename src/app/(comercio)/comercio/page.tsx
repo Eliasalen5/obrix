@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui";
 export const dynamic = "force-dynamic";
 
 const ACCIONES = [
+  { href: "/comercio/pedidos", titulo: "Pedidos recibidos", texto: "Lo que te pidieron los clientes, con sus notas." },
   { href: "/comercio/ofertas", titulo: "Mis productos", texto: "Precios, stock y estado de lo que vendés." },
   { href: "/comercio/cargar", titulo: "Cargar un producto", texto: "Buscá el producto en el catálogo y poné tu precio." },
   { href: "/comercio/importar", titulo: "Importar una lista", texto: "Subí tu lista de precios en Excel o CSV." },

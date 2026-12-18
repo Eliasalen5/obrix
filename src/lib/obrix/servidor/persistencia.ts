@@ -120,7 +120,7 @@ const aColumna = (campo: string) => campo.replace(/[A-Z]/g, (m) => `_${m.toLower
  * Los nombres de columna son los de los campos en snake_case, como en el esquema de Prisma.
  */
 async function actualizarEnLote(c: Cliente, t: Tabla, campoId: string, filas: Record<string, unknown>[]): Promise<void> {
-  const columnas = Object.keys(filas[0]).filter((k) => k !== campoId && k !== "createdAt");
+  const columnas = Object.keys(filas[0]).filter((k) => k !== campoId && k !== "createdAt" && !t.soloAlta?.includes(k));
   const nombres = columnas.concat(campoId).map(aColumna);
   if (!nombres.every((n) => /^[a-z][a-z0-9_]*$/.test(n)) || !/^[a-z][a-z0-9_]*$/.test(t.sql)) {
     throw new Error("Nombre de columna o tabla inválido");
@@ -194,6 +194,7 @@ export async function guardarDiferencias(c: Cliente, antes: Datos, despues: Dato
       for (const k of claves) {
         const { [campo]: _omitida, createdAt: _creada, ...datos } = mapa.get(k)!;
         void _omitida; void _creada;
+        for (const k2 of t.soloAlta ?? []) delete datos[k2];
         await delegado(c, t).update({ where: { [campo]: k }, data: datos });
       }
     }

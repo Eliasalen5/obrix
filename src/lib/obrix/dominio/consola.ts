@@ -1,5 +1,5 @@
 import { seVendePorPieza, tamanioEnBase, UNIDAD_MOTOR, type LocalConsola, type OfertaConsola } from '../motor';
-import { marcaPorId } from './catalogo';
+import { localActivo, marcaPorId } from './catalogo';
 import { problemaDeUnidad, tipoPorId } from './tipificar';
 import { controlarOfertas, type Aviso, type OfertaControlada } from './controles';
 import type { Datos, Id, Local, Oferta } from './tipos';
@@ -10,6 +10,7 @@ import type { Datos, Id, Local, Oferta } from './tipos';
 // presentación que se pueda pasar a la unidad del tipo. Todo lo demás queda afuera con su motivo.
 
 export type MotivoExclusion =
+  | 'local_inactivo'
   | 'sin_revisar'
   | 'producto_sin_aprobar'
   | 'sin_tipo'
@@ -18,6 +19,7 @@ export type MotivoExclusion =
   | 'fuera_de_lista';
 
 export const TEXTO_MOTIVO: Record<MotivoExclusion, string> = {
+  local_inactivo: 'El local está pendiente de aprobación o suspendido.',
   sin_revisar: 'Todavía no tiene producto del catálogo: espera en la cola de revisión.',
   producto_sin_aprobar: 'El producto es provisorio: falta aprobarlo en la revisión.',
   sin_tipo: 'El producto no tiene tipo de la Consola.',
@@ -76,13 +78,18 @@ export function catalogoParaConsola(datos: Datos): CatalogoConsola {
   const controladas: OfertaControlada[] = [];
   const enConsola = new Map<number, OfertaConsola>();
 
-  const locales: LocalConsola[] = datos.locales.map((local) => {
+  const locales: LocalConsola[] = datos.locales.flatMap((local) => {
+    const activo = localActivo(local);
     const ofertas: OfertaConsola[] = [];
     const delLocal = datos.ofertas.filter((o) => o.localId === local.id);
     const excluir = (o: Oferta, motivo: MotivoExclusion, detalle = TEXTO_MOTIVO[motivo]) =>
       excluidas.push({ localId: local.id, local: local.nombre, ofertaId: o.id, nombre: o.nombreOriginal, motivo, detalle });
 
     for (const o of delLocal) {
+      if (!activo) {
+        excluir(o, 'local_inactivo');
+        continue;
+      }
       if (!o.enUltimaLista) {
         excluir(o, 'fuera_de_lista');
         continue;
@@ -137,6 +144,7 @@ export function catalogoParaConsola(datos: Datos): CatalogoConsola {
       conAviso: 0,
       excluidas: delLocal.length - ofertas.length,
     });
+    if (!activo) return [];
     return {
       id: idLocalConsola(local.id),
       nombre: local.nombre,

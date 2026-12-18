@@ -1,5 +1,6 @@
-/* Consola de Obrix: misma estética que el resto de la app (tarjeta blanca redondeada, negro y naranja,
-   botones en pastilla y la tipografía del sitio). Tema claro fijo; todo queda dentro de .consola. */
+/* Consola de Obrix: misma estética que el resto de la app (blanco, negro y naranja, botones en pastilla y la
+   tipografía del sitio). Tema claro fijo; todo queda dentro de .consola. El diseño es uno solo: en la portada va
+   dentro de una tarjeta y en Proyectos (`plena`) ocupa todo el alto. --columna es el margen lateral del texto. */
 .consola {
   --naranja: #ff6600;
   --negro: #171717;
@@ -11,17 +12,19 @@
   --ok: #237804;
   --prop: #ad6800;
   --bad: #cf1322;
+  --columna: 28px;
   color-scheme: light;
   display: flex;
   flex-direction: column;
-  max-height: min(680px, calc(100vh - 160px));
+  max-height: min(760px, calc(100dvh - 130px));
+  scroll-margin-top: 80px; /* debajo de la barra de arriba */
   min-height: 340px;
   background: var(--bg);
   color: var(--ink);
   border-radius: 16px;
   font-family: inherit;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.6;
   overflow: hidden;
   text-align: left;
 }
@@ -33,8 +36,7 @@
   border: 1px solid #d4d4d4; border-radius: 10px;
 }
 .consola :focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
-.consola .pane { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 8px; }
-.consola .msgs:first-child { padding-top: 10px; }
+.consola .pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .consola .bar { display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--gris); border-radius: 12px; }
 .consola .bar h2 { font-size: 14px; font-weight: 600; margin-right: auto; padding: 8px 14px; border-radius: 8px; background: var(--negro); color: #fff; }
 .consola .ghost { background: transparent; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; color: #525252; }
@@ -44,13 +46,13 @@
 .consola .prim:disabled { opacity: 0.5; cursor: not-allowed; }
 .consola select { padding: 6px 10px; min-height: 36px; }
 /* Conversación */
-.consola .msgs { position: relative; flex: 1; overflow-y: auto; padding: 14px 8px 6px; display: flex; flex-direction: column; gap: 10px; }
+.consola .msgs { position: relative; flex: 1; overflow-y: auto; padding: 24px var(--columna) 16px; display: flex; flex-direction: column; gap: 18px; }
 .consola .m { max-width: 88%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.consola .m.ia { background: var(--gris); align-self: flex-start; border-bottom-left-radius: 4px; }
-.consola .m.cli { background: var(--negro); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.consola .m.cli { max-width: 80%; background: #efefef; align-self: flex-end; border-radius: 18px; }
+/* La respuesta va sin globo: se lee como texto corrido */
+.consola .m.ia:not(.tarjeta) { align-self: stretch; max-width: 100%; padding: 0; border-radius: 0; }
 .consola .m.sis { align-self: center; font-size: 13px; color: var(--bad); background: none; padding: 2px; text-align: center; }
-.consola .m.pensando { align-self: flex-start; color: var(--sub); background: none; }
-.consola .tarjeta { align-self: stretch; max-width: 100%; white-space: normal; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.consola .tarjeta { align-self: stretch; max-width: 100%; white-space: normal; background: #fff; border: 1px solid #dcdcdc; border-radius: 16px; padding: 18px 20px; }
 .consola .tarjeta h3 { font-size: 16px; margin-bottom: 6px; }
 .consola .tarjeta p { margin: 0 0 8px; }
 .consola .campo { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; color: var(--sub); }
@@ -59,7 +61,7 @@
 .consola .tarjeta .campo + .nota { margin: 4px 0 0; }
 .consola .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
 /* Recomendación: total primero, después qué llevar de cada local */
-.consola .tarjeta.rec { container-type: inline-size; width: 100%; background: #fff; border-color: #dcdcdc; padding: 18px 20px; }
+.consola .tarjeta.rec { container-type: inline-size; width: 100%; }
 .consola .rec ul { list-style: none; margin: 0; padding: 0; }
 .consola .resumen { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
 .consola .resumen b { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -82,6 +84,9 @@
   .consola .li .llevas { grid-column: 2; grid-row: 1; }
   .consola .li .precio { grid-column: 3; }
 }
+.consola .pedir { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.consola .pedir .prim { width: 100%; }
+.consola .pedir p { margin: 0 0 10px; color: var(--bad); font-size: 14px; }
 .consola .sin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: #525252; }
 .consola .sin h3, .consola .tarjeta h3.otras { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: var(--negro); }
 .consola .tarjeta h3.otras { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -91,32 +96,45 @@
 .consola .alt .ghost:hover, .consola .tarjeta .ghost:hover { border-color: var(--naranja); color: var(--naranja); }
 .consola .usando { background: #fff3e8; border: 1px solid #ffd2ad; border-radius: 12px; padding: 8px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 /* Respuestas rápidas */
-.consola .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 8px 8px; }
+.consola .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px var(--columna) 10px; }
 .consola .chips:empty { display: none; }
 .consola .chip { border: 1px solid #d4d4d4; background: #fff; border-radius: 999px; padding: 6px 16px; font-weight: 500; font-size: 14px; }
 .consola .chip:hover { border-color: var(--naranja); color: var(--naranja); }
-/* Escribir */
-.consola form { display: block; padding: 0; border-top: 1px solid var(--line); margin-top: 4px; }
-.consola form textarea { display: block; width: 100%; resize: none; border: 0; border-radius: 12px; background: transparent; padding: 14px 12px 8px; font-size: 17px; line-height: 1.4; }
+/* Escribir: una línea junto al botón; crece con el texto */
+.consola form { display: flex; align-items: flex-end; margin: 4px var(--columna) 16px; padding: 6px; border: 1px solid #d4d4d4; border-radius: 20px; box-shadow: 0 6px 24px -18px rgba(23, 23, 23, 0.5); }
+.consola form:focus-within { border-color: var(--naranja); }
+.consola form textarea { display: block; flex: 1; width: 100%; max-height: 160px; resize: none; border: 0; border-radius: 12px; background: transparent; padding: 10px 12px; font-size: 16px; line-height: 1.4; }
 .consola form textarea::placeholder { color: #a3a3a3; }
 .consola form textarea:focus-visible { outline: none; }
-.consola .pie { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 4px 2px 12px; flex-wrap: wrap; }
-.consola .pie .ghost { margin-right: auto; padding-left: 0; font-size: 13px; }
-.consola .pie p { margin: 0; font-size: 12.5px; color: var(--sub); flex: 1 1 220px; }
-@media (max-width: 520px) { .consola .pie .prim { width: 100%; } }
+.consola .pie { display: flex; justify-content: flex-end; }
+/* Empezar otro chat: solo en la portada (en Proyectos está en el panel) */
+.consola .nueva { align-self: center; margin: -8px 0 8px; font-size: 13px; }
+.consola .nueva[hidden], .consola.plena .nueva { display: none; }
+/* Sin empezar: el saludo y el cuadro de texto al centro, con los ejemplos abajo */
+.consola .guia { display: none; }
+.consola.vacia .pane { justify-content: center; }
+.consola.vacia .msgs { flex: none; padding-bottom: 4px; }
+.consola.vacia .m.ia { font-size: 22px; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+.consola.vacia form { display: block; margin-top: 16px; padding: 4px 8px 8px; }
+.consola.vacia form textarea { padding: 14px 12px 8px; }
+.consola.vacia .pie { padding: 4px 4px 0; }
+.consola.vacia .chips { order: 3; justify-content: center; padding-bottom: 24px; }
+@media (max-width: 1023px) { .consola { max-height: calc(100dvh - 150px - env(safe-area-inset-bottom)); } } /* barra de abajo */
+@media (max-width: 520px) {
+  .consola { --columna: 16px; }
+  .consola.vacia form textarea { min-height: 96px; }
+}
 
 /* Escribiendo / pensando */
 .consola .m.escribiendo { white-space: pre-wrap; }
 .consola .cursor { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; background: var(--naranja); animation: obx-cursor 0.9s steps(1) infinite; }
-.consola .m.pensando { display: flex; align-items: center; gap: 10px; background: var(--gris); color: var(--sub); border-bottom-left-radius: 4px; }
+.consola .m.pensando { display: flex; align-items: center; gap: 10px; color: var(--sub); }
 .consola .puntos { display: inline-flex; gap: 4px; align-items: center; }
 .consola .puntos i { width: 7px; height: 7px; border-radius: 50%; background: var(--naranja); animation: obx-punto 1.1s ease-in-out infinite; }
 .consola .puntos i:nth-child(2) { animation-delay: 0.15s; }
 .consola .puntos i:nth-child(3) { animation-delay: 0.3s; }
 .consola .etiqueta { font-size: 13px; }
 .consola .m.nuevo { animation: obx-entra 0.22s ease-out; }
-.consola form:focus-within { border-top-color: var(--naranja); }
-.consola form textarea { max-height: 160px; }
 @keyframes obx-cursor { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes obx-punto { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
 @keyframes obx-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -135,33 +153,11 @@
 @keyframes obx-brillo { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 @media (prefers-reduced-motion: reduce) { .consola-esqueleto [class^="e-"], .consola-esqueleto .e-chips span { animation: none; } }
 
-/* Vista de proyectos (`plena`): ocupa todo el alto, con el texto en una columna cómoda de leer */
-.consola .guia { display: none; }
-.consola.plena { --columna: max(16px, calc((100% - 760px) / 2)); height: 100%; max-height: none; min-height: 0; border-radius: 0; font-size: 16px; line-height: 1.6; }
-.consola.plena .pane { padding: 0; }
-.consola.plena .msgs { padding: 24px var(--columna) 16px; gap: 18px; }
-.consola.plena .m.cli { max-width: 80%; background: #efefef; color: var(--ink); border-radius: 18px; }
-/* La respuesta va sin globo: se lee como texto corrido */
-.consola.plena .m.ia:not(.tarjeta) { align-self: stretch; max-width: 100%; padding: 0; background: none; border-radius: 0; }
-.consola.plena .m.ia.tarjeta:not(.rec) { background: #fff; border-color: #dcdcdc; padding: 18px 20px; }
-.consola.plena .chips { padding: 4px var(--columna) 10px; }
-.consola.plena form { margin: 0 var(--columna) 16px; border: 1px solid #d4d4d4; border-radius: 20px; padding: 4px 8px 8px; box-shadow: 0 6px 24px -18px rgba(23, 23, 23, 0.5); }
-.consola.plena form:focus-within { border-color: var(--naranja); }
-.consola.plena form textarea { font-size: 16px; }
-.consola.plena .pie { padding: 4px 4px 0; }
-.consola.plena:not(.vacia) form { display: flex; align-items: flex-end; padding: 6px; }
-.consola.plena:not(.vacia) form textarea { flex: 1; padding: 10px 12px; }
-.consola.plena:not(.vacia) .pie { padding: 0; }
-.consola.plena .pie .ghost { display: none; } /* "Nuevo proyecto" está en el panel */
-.consola.plena .pie .prim { width: auto; }
-/* Sin empezar: el saludo y el cuadro de texto al centro */
-.consola.plena.vacia .pane { justify-content: center; }
-.consola.plena.vacia .msgs { flex: none; padding-bottom: 4px; }
-.consola.plena.vacia .m.ia { font-size: clamp(22px, 4vw, 28px); font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+/* Proyectos (`plena`): ocupa todo el alto, con el texto en una columna cómoda de leer */
+.consola.plena { --columna: max(16px, calc((100% - 760px) / 2)); height: 100%; max-height: none; min-height: 0; border-radius: 0; }
+.consola.plena.vacia .m.ia { font-size: clamp(22px, 4vw, 28px); }
 .consola.plena.vacia .guia { display: block; order: 4; margin: 0; padding: 0 var(--columna) 24px; font-size: 14px; color: var(--sub); text-align: center; }
-.consola.plena.vacia .chips { order: 3; justify-content: center; }
-.consola.plena.vacia form { margin-top: 16px; }
-@media (max-width: 520px) { .consola.plena.vacia form textarea { min-height: 96px; } }
+.consola.plena.vacia .chips { padding-bottom: 10px; }
 /* Proyecto guardado */
 .consola .cabecera { padding: 16px var(--columna) 12px; border-bottom: 1px solid var(--line); }
 .consola .cabecera h1 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; }

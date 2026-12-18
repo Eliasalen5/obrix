@@ -92,10 +92,10 @@ describe("rutas públicas de lectura de Obrix", () => {
     api.obtenerCatalogoConsola.mockResolvedValue({ tipos: [] });
     expect(await (await consola()).json()).toEqual({ data: { tipos: [] } });
 
-    api.obtenerLocales.mockResolvedValue([{ id: 1, nombre: "L", mapeoExcel: { nombre: "Col" } }]);
+    api.obtenerLocales.mockResolvedValue([{ id: 1, nombre: "L", mapeoExcel: { nombre: "Col" }, estado: "activo" }, { id: 2, nombre: "S", mapeoExcel: null, estado: "suspendido" }]);
     api.obtenerCategorias.mockResolvedValue([]);
     const r = await (await referencias()).json();
-    expect(r.data.locales[0]).toEqual({ id: 1, nombre: "L" }); // sin el mapeo de columnas del local
+    expect(r.data.locales).toEqual([{ id: 1, nombre: "L" }]); // sin el mapeo de columnas ni el estado, y solo los activos
   });
 
   it("un error inesperado → 500 sin detalles internos", async () => {

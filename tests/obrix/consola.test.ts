@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resultadoDe } from '@/components/obrix/consola/resultado';
+import { gruposPedibles } from '@/lib/pedidos/pedible';
 import { resultadoSchema } from '@/lib/validators/proyecto';
 import { leerArchivo } from '@/lib/obrix/cliente/excel';
 import { obtenerDatos, reiniciarParaPruebas } from './almacen-memoria';
@@ -203,6 +204,10 @@ describe('el chat se puede dejar y retomar (registro, ingreso, recarga)', () => 
     expect(r.total).toBe(v.lista.total);
     expect(r.grupos.flatMap((g) => g.items)).toHaveLength(v.lista.grupos.flatMap((g: any) => g.items).length);
     expect(r.grupos[0].items[0].aviso).toMatch(/Falta color\.$/);
+    // Alcanza para armar el pedido: el local y las ofertas son los de la base
+    const grupos = gruposPedibles(r)!;
+    expect(grupos.map((g) => `local-${g.localId}`)).toEqual(v.lista.grupos.map((g: any) => g.localId));
+    expect(grupos[0].items[0].lineas).toEqual(v.lista.grupos[0].items[0].lineas.map((l: any) => ({ ofertaId: Number(l.ofertaId.replace('oferta-', '')), packs: l.packs })));
   });
 
   it('empezar otro chat mientras la IA responde no mezcla la respuesta vieja', async () => {
@@ -286,6 +291,24 @@ describe('la lista de El Tornillo llega a la Consola', () => {
     expect(aceptadas).toBeGreaterThan(0);
     const despues = await api.obtenerCatalogoConsola();
     expect(despues.resumen.find((r) => r.localId === local.id)!.incluidas).toBeGreaterThan(antes);
+  });
+});
+
+describe('locales que no están activos', () => {
+  it('no se recomiendan: sus ofertas quedan afuera con el motivo', () => {
+    for (const estado of ['suspendido', 'pendiente']) {
+      const d = crearDatosSemilla();
+      const local = d.locales[2];
+      expect(catalogoParaConsola(d).locales.some((l) => l.id === `local-${local.id}`)).toBe(true);
+      local.estado = estado;
+      const c = catalogoParaConsola(d);
+      expect(c.locales.some((l) => l.id === `local-${local.id}`)).toBe(false);
+      expect(c.locales).toHaveLength(d.locales.length - 1);
+      const r = c.resumen.find((x) => x.localId === local.id)!;
+      expect(r).toMatchObject({ incluidas: 0, excluidas: r.ofertas });
+      expect(c.excluidas.filter((e) => e.localId === local.id).every((e) => e.motivo === 'local_inactivo')).toBe(true);
+      expect(c.conAviso.some((x) => x.localId === local.id)).toBe(false);
+    }
   });
 });
 

@@ -25,6 +25,8 @@ export interface Tabla {
   leer: (c: Cliente) => Promise<unknown[]>;
   /** Datos para insertar o actualizar la fila. Sin campos que la base completa sola. */
   aDb: (fila: never, d: Datos) => Fila;
+  /** Campos que se guardan al crear la fila pero nunca al modificarla: los cambia otra pantalla. */
+  soloAlta?: string[];
 }
 
 const iso = (f: Date | null): string | null => (f ? f.toISOString() : null);
@@ -50,8 +52,10 @@ export const TABLAS: Tabla[] = [
     leer: async (c) =>
       (await c.local.findMany()).map((r): Local => ({
         id: r.id, nombre: r.nombre, direccion: r.direccion, zona: r.zona, telefono: r.telefono,
-        mapeoExcel: (r.mapeoExcel as MapeoColumnas | null) ?? null,
+        mapeoExcel: (r.mapeoExcel as MapeoColumnas | null) ?? null, estado: r.estado,
       })),
+    // Lo cambia el admin en "Locales": guardar otro dato del local no tiene que pisar una suspensión
+    soloAlta: ["estado"],
     aDb: (l: Local) => ({ ...l, mapeoExcel: json(l.mapeoExcel) }),
   },
   {

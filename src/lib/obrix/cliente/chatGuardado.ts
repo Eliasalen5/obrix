@@ -24,6 +24,8 @@ export interface ChatGuardado {
   firma: string;
   clave: string;
   enviado: string;
+  /** Pedido ya hecho desde este chat: de qué recomendación (contenidoDe) y sus números. */
+  pedido?: { de: string; ids: number[] } | null;
   avance: AvanceChat;
 }
 
@@ -68,7 +70,8 @@ export function leerChat(): ChatGuardado | null {
   try {
     const c = JSON.parse(window.sessionStorage.getItem(CHAT_KEY) ?? "null");
     if (c?.v !== VERSION || typeof c.clave !== "string" || typeof c.firma !== "string" || !Array.isArray(c.avance?.turnos)) return null;
-    return { de: typeof c.de === "string" ? c.de : null, firma: c.firma, clave: c.clave, enviado: String(c.enviado ?? ""), avance: c.avance };
+    const pedido = typeof c.pedido?.de === "string" && Array.isArray(c.pedido.ids) ? { de: c.pedido.de, ids: c.pedido.ids.map(Number) } : null;
+    return { de: typeof c.de === "string" ? c.de : null, firma: c.firma, clave: c.clave, enviado: String(c.enviado ?? ""), ...(pedido ? { pedido } : {}), avance: c.avance };
   } catch {
     return null;
   }

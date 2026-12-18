@@ -11,7 +11,7 @@ export function ocultarChromePublico(
   return !esSolicitud;
 }
 
-/** El chat y los proyectos del cliente ocupan toda la pantalla: llevan la barra, pero no el pie. */
+/** La página de proyectos del cliente ocupa toda la pantalla: lleva la barra, pero no el pie. */
 export function ocultarPiePublico(pathname: string | null | undefined): boolean {
-  return ocultarChromePublico(pathname) || /^\/cliente\/proyectos?(\/|$)/.test(pathname ?? "");
+  return ocultarChromePublico(pathname) || /^\/cliente\/proyecto(\/|$)/.test(pathname ?? "");
 }

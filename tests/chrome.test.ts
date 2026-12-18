@@ -18,8 +18,8 @@ describe("chrome — visibilidad del chrome público", () => {
     expect(ocultarChromePublico("/comercio/perfil")).toBe(true);
   });
 
-  it("el chat y los proyectos del cliente van sin pie, pero con barra", () => {
-    for (const ruta of ["/cliente/proyecto", "/cliente/proyectos", "/cliente/proyectos/abc"]) {
+  it("la página de proyectos del cliente va sin pie, pero con barra", () => {
+    for (const ruta of ["/cliente/proyecto", "/cliente/proyecto/abc"]) {
       expect(ocultarPiePublico(ruta)).toBe(true);
       expect(ocultarChromePublico(ruta)).toBe(false);
     }

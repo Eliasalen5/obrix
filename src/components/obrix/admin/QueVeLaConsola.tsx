@@ -11,6 +11,7 @@ import type { Id, Producto } from '@/lib/obrix/dominio/tipos';
 import { EditorProducto } from './Catalogo';
 
 const COLOR_MOTIVO: Record<MotivoExclusion, string> = {
+  local_inactivo: 'red',
   fuera_de_lista: 'default',
   sin_revisar: 'blue',
   producto_sin_aprobar: 'orange',
@@ -27,6 +28,7 @@ const COLOR_AVISO: Record<TipoAviso, string> = {
 };
 
 const DONDE_SE_ARREGLA: Record<MotivoExclusion, { texto: string; ruta: string }> = {
+  local_inactivo: { texto: 'Locales', ruta: '/dashboard/locales' },
   fuera_de_lista: { texto: 'Mis productos del local', ruta: '/comercio/ofertas' },
   sin_revisar: { texto: 'Cola de revisión', ruta: '/dashboard/revision' },
   producto_sin_aprobar: { texto: 'Cola de revisión', ruta: '/dashboard/revision' },
@@ -194,7 +196,7 @@ export default function QueVeLaConsola() {
         Qué ve la Consola
       </Typography.Title>
       <Typography.Paragraph type="secondary">
-        A la Consola le llegan las ofertas de productos aprobados que tienen tipo, en la última lista del local y con una presentación que se puede
+        A la Consola le llegan las ofertas de locales activos, de productos aprobados que tienen tipo, en la última lista del local y con una presentación que se puede
         pasar a la unidad del tipo. Lo que tiene datos faltantes o algo raro (precio, tamaño, un nombre que no coincide) llega igual, con un aviso,
         y queda acá para revisarlo a mano.
       </Typography.Paragraph>

@@ -4,6 +4,8 @@
 // navegador cuando se pide (ver `seguimientoActivo`). Los locales y sus ofertas salen del catálogo de Obrix.
 import type { CatalogoConsola } from '@/lib/obrix/dominio/consola';
 import type { ProyectoInput } from '@/lib/validators/proyecto';
+import { pedidoApi, rutaPedidos, textoPedir } from '@/lib/api/pedidoClient';
+import { contenidoDe, gruposPedibles } from '@/lib/pedidos/pedible';
 import { resultadoDe } from './resultado';
 import { motor } from '@/lib/obrix/motor';
 import { esZona, ZONAS, type Zona } from '@/lib/zonas';
@@ -23,10 +25,10 @@ const HTML = `
   <form data-id="form">
     <textarea data-id="txt" rows="2" aria-label="Mensaje"></textarea>
     <div class="pie">
-      <button class="ghost" type="button" data-id="nueva" hidden>Empezar de nuevo</button>
-      <button class="prim" data-id="enviar">Calcular materiales</button>
+      <button class="prim" data-id="enviar">Enviar</button>
     </div>
   </form>
+  <button class="ghost nueva" type="button" data-id="nueva" hidden>Empezar de nuevo</button>
 </section>`;
 
 /** Seguimiento del motor en la consola del navegador: en desarrollo, o en producción con ?obrixTrace=1. */
@@ -57,14 +59,14 @@ const iaDelServidor = {
 };
 
 /** El chat en curso, en memoria (se puede ir a otra pantalla y volver). `persistir` lo copia a la pestaña. */
-let guardada: { de: string | null; firma: string; F: any; escritos: Set<string>; clave: string; enviado: string } | null = null;
+let guardada: { de: string | null; firma: string; F: any; escritos: Set<string>; clave: string; enviado: string; pedido: { de: string; ids: number[] } | null } | null = null;
 
 /** Guarda el avance para que sobreviva al registro y a una recarga. Mientras la IA responde queda lo último estable. */
 function persistir() {
   const avance = guardada?.F.exportar();
   if (!guardada || !avance) return;
-  const { de, firma, clave, enviado } = guardada;
-  guardarChat({ de, firma, clave, enviado, avance });
+  const { de, firma, clave, enviado, pedido } = guardada;
+  guardarChat({ de, firma, clave, enviado, pedido, avance });
 }
 
 /** El chat de `usuario` con este catálogo: el que está en memoria, el guardado en la pestaña o uno nuevo. */
@@ -91,7 +93,7 @@ function obtenerChat(O: any, locales: CatalogoConsola['locales'], firma: string,
     },
   });
   const sigue = !!previo?.avance && F.restaurar(previo.avance, previo.firma === firma);
-  guardada = { de: usuario, firma, F, escritos: new Set(), clave: sigue ? previo!.clave : crypto.randomUUID(), enviado: sigue ? previo!.enviado : '' };
+  guardada = { de: usuario, firma, F, escritos: new Set(), clave: sigue ? previo!.clave : crypto.randomUUID(), enviado: sigue ? previo!.enviado : '', pedido: (sigue && previo!.pedido) || null };
   if (sigue) {
     // Lo que ya se había leído no se vuelve a "escribir"
     F.sesion.turnos.filter(([r]: any) => r !== 'nota').forEach(([r, x]: any, i: number) => guardada!.escritos.add(`${i}:${r}:${x}`));
@@ -106,6 +108,7 @@ alPedirChatNuevo(() => {
   if (!guardada) return;
   guardada.clave = crypto.randomUUID();
   guardada.enviado = '';
+  guardada.pedido = null;
   guardada.escritos.clear();
   guardada.F.nueva();
 });
@@ -152,6 +155,7 @@ export interface CuentaConsola {
 export interface OpcionesConsola {
   /** Se lee en cada repintado: la sesión y la zona pueden cambiar con la Consola montada (ver repintarConsola). */
   cuenta: () => CuentaConsola;
+  /** Solo para clientes: guarda el proyecto en su historial. Sin esto tampoco se puede pedir. */
   alGuardar?: (proyecto: ProyectoInput) => Promise<boolean>;
 }
 
@@ -193,6 +197,15 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   const S = F.sesion;
   let seguir = true; // acompañar lo último que llega, salvo que la persona haya subido a leer
   let altura = 0; // última posición, para saber si subió
+  let guardando: Promise<boolean> = Promise.resolve(true); // último guardado del proyecto: el pedido lo espera
+  let pidiendo = false;
+  let avisoPedido: { de: string; error: string; total: number | null } | null = null; // por qué no se pudo pedir
+
+  /** Al participar, se acompaña lo último y, en la portada, el chat entero queda a la vista (en Proyectos ya lo está). */
+  const acompanar = () => {
+    seguir = true;
+    if (!raiz.classList.contains('plena')) raiz.scrollIntoView({ block: 'start', behavior: sinMovimiento ? 'auto' : 'smooth' });
+  };
 
   /* ───────── Vista del cliente ───────── */
   // Mismo marcado que RecomendacionGuardada.tsx (el proyecto guardado): si cambia uno, cambia el otro.
@@ -221,6 +234,43 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       (r.sinElegir.length ? `<section class="sin"><h3>No incluido</h3><ul>${r.sinElegir.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '')
     );
   }
+  /** Lo que se pediría con lo que está a la vista (null si no se puede pedir). */
+  function pedible(v: any) {
+    const r = resultadoDe(v, S.zona, avisosDe);
+    const grupos = alGuardar ? gruposPedibles(r) : null;
+    return grupos && { de: grupos.map(contenidoDe).join('|'), locales: grupos.length, total: r.total };
+  }
+  /** Mismo marcado que BotonPedido.tsx (el proyecto guardado): si cambia uno, cambia el otro. */
+  function pedidoHTML(v: any): string {
+    const p = pedible(v);
+    if (!p) return '';
+    if (actual.pedido?.de === p.de) return `<div class="pedir"><button class="prim" type="button" data-id="verpedido">${actual.pedido.ids.length > 1 ? 'Ver mis pedidos' : 'Ver mi pedido'}</button></div>`;
+    const aviso = avisoPedido?.de === p.de ? avisoPedido : null;
+    return `<div class="pedir">${aviso ? `<p role="alert">${esc(aviso.error)}</p>` : ''}<button class="prim" type="button" data-id="pedir"${pidiendo ? ' disabled' : ''}>${pidiendo ? 'Enviando el pedido…' : esc(textoPedir(p.locales, aviso?.total))}</button></div>`;
+  }
+  async function pedir() {
+    const p = F.vista() && pedible(F.vista());
+    if (!p || pidiendo) return;
+    const { clave } = actual;
+    const total = (avisoPedido?.de === p.de ? avisoPedido?.total : null) ?? p.total;
+    pidiendo = true;
+    avisoPedido = null;
+    pintarCliente(); // también guarda el proyecto, si todavía no estaba guardado
+    const r = (await guardando) ? await pedidoApi.crear(clave, total) : { ok: false as const, status: 0, error: 'No se pudo guardar tu proyecto. Probá de nuevo.', total: null };
+    pidiendo = false;
+    if (r.ok) {
+      if (actual.clave === clave) {
+        actual.pedido = { de: p.de, ids: r.ids };
+        persistir();
+      }
+      if (vivo) cuenta().navegar(rutaPedidos(r.ids));
+      return;
+    }
+    if (r.status === 404) actual.enviado = ''; // no quedó guardado: al repintar se guarda otra vez
+    avisoPedido = { de: p.de, error: r.error, total: r.total };
+    repintar();
+  }
+
   /** Cada mensaje de la IA se "escribe" una sola vez; mientras se escribe, lo que sigue espera. */
   function pintarCliente() {
     if (continuarTrasRegistro()) return;
@@ -260,7 +310,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       burbuja('ia', v.mensaje, `rec:${v.mensaje}`, ' data-rec');
       llegoResultado = !bloquear && !vistos.has(`tarjeta:${v.mensaje}`);
       bloque(
-        `<div class="m ia tarjeta rec">${v.usada != null ? `<div class="usando"><span>Viendo: <b>${esc(v.altTitulo || 'otra opción')}</b></span><button class="ghost" type="button" data-alt="">Volver a la recomendación</button></div>` : ''}${listaHTML(v)}` +
+        `<div class="m ia tarjeta rec">${v.usada != null ? `<div class="usando"><span>Viendo: <b>${esc(v.altTitulo || 'otra opción')}</b></span><button class="ghost" type="button" data-alt="">Volver a la recomendación</button></div>` : ''}${listaHTML(v)}${pedidoHTML(v)}` +
           (v.alternativas.some((a: any) => a.i !== v.usada) ? '<h3 class="otras">Otras opciones</h3>' : '') +
           v.alternativas
             .filter((a: any) => a.i !== v.usada)
@@ -280,7 +330,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     } else if (seguir) $('msgs').scrollTop = $('msgs').scrollHeight;
     const vacia = S.turnos.length <= 1 && !S.ocupado;
     raiz.classList.toggle('vacia', vacia);
-    const filas = vacia || !raiz.classList.contains('plena') ? 2 : 1;
+    const filas = vacia ? 2 : 1;
     if ($('txt').rows !== filas) {
       $('txt').rows = filas;
       $('txt').style.height = '';
@@ -289,12 +339,13 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     $('chips').innerHTML = ops.map((o: string) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
     $('txt').placeholder =
       S.fase === 'recomendado' ? '¿Querés otra cosa?' : S.turnos.length <= 1 ? 'Contá qué querés hacer. Ej: quiero hacer una parrilla de 1,5 m en el fondo, con ladrillo y cemento.' : 'Escribí tu respuesta…';
-    $('enviar').textContent = S.turnos.length <= 1 && S.fase === 'charla' ? 'Calcular materiales' : 'Enviar';
     $('txt').disabled = S.ocupado;
     $('enviar').disabled = S.ocupado || !$('txt').value.trim();
     $('form').setAttribute('aria-busy', String(S.ocupado));
     if (!S.ocupado && !bloquear && S.fase !== 'confirmar' && document.activeElement === document.body) $('txt').focus({ preventScroll: true });
     if ($('confirmar')) $('confirmar').onclick = confirmar;
+    if ($('pedir')) $('pedir').onclick = pedir;
+    if ($('verpedido')) $('verpedido').onclick = () => cuenta().navegar(rutaPedidos(actual.pedido!.ids));
     if ($('registrarse')) $('registrarse').onclick = () => cuenta().navegar(`/registro/cliente?callbackUrl=${encodeURIComponent(VOLVER_A_CONSOLA)}`);
     if ($('ingresar')) $('ingresar').onclick = () => cuenta().navegar(`/ingresar?callbackUrl=${encodeURIComponent(VOLVER_A_CONSOLA)}`);
     $('nueva').hidden = S.turnos.length <= 1;
@@ -348,7 +399,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
         return;
       }
     }
-    seguir = true;
+    acompanar();
     F.confirmar(zona, pref);
   }
 
@@ -371,10 +422,8 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     if (huella === actual.enviado) return;
     actual.enviado = huella;
     persistir();
-    alGuardar(proyecto).then(
-      (ok) => { if (!ok) actual.enviado = ''; },
-      () => { actual.enviado = ''; },
-    );
+    guardando = alGuardar(proyecto).catch(() => false);
+    guardando.then((ok) => { if (!ok) actual.enviado = ''; });
   }
 
   function iniciarTipeo(key: string, texto: string) {
@@ -411,7 +460,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     if (!t.trim()) return;
     $('txt').value = '';
     ajustarAlto();
-    seguir = true;
+    acompanar();
     F.enviar(t);
   });
   const ajustarAlto = () => {
@@ -429,7 +478,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   $('chips').addEventListener('click', (ev: any) => {
     const b = ev.target.closest('.chip');
     if (!b) return;
-    seguir = true;
+    acompanar();
     F.enviar(b.textContent);
   });
   // Dos toques: el primero pregunta, para no perder una charla a medias sin querer

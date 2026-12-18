@@ -6,6 +6,8 @@ export const pesos = (x: number) => `$ ${Math.round(x).toLocaleString("es-AR")}`
 export const numero = (x: number) => (Math.round(x * 100) / 100).toLocaleString("es-AR");
 export const fecha = (d: Date) =>
   d.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric", timeZone: ZONA_HORARIA });
+export const fechaHora = (d: Date) =>
+  d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ZONA_HORARIA });
 
 /** Número de día en Argentina, para comparar fechas sin la hora. */
 const dia = (d: Date) => Date.parse(d.toLocaleDateString("en-CA", { timeZone: ZONA_HORARIA })) / 86_400_000;
