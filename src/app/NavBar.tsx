@@ -271,11 +271,8 @@ export default function NavBar() {
               )}
             </div>
 
-            <Link href="/comercios" className={enlaceClase("/comercios")}>
-              Comercios
-            </Link>
             <Link href="/ofertas" className={enlaceClase("/ofertas")}>
-              Ofertas
+              Comercios y ofertas
             </Link>
           </nav>
 
@@ -555,7 +552,7 @@ export default function NavBar() {
               className="mx-auto max-w-7xl space-y-5 px-4 py-4"
               aria-label="Menú móvil"
             >
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/"
                   className="rounded-xl border border-neutral-200 px-3 py-2 text-center text-sm font-medium hover:border-obrix-orange hover:bg-obrix-gray"
@@ -563,16 +560,10 @@ export default function NavBar() {
                   Inicio
                 </Link>
                 <Link
-                  href="/comercios"
-                  className="rounded-xl border border-neutral-200 px-3 py-2 text-center text-sm font-medium hover:border-obrix-orange hover:bg-obrix-gray"
-                >
-                  Comercios
-                </Link>
-                <Link
                   href="/ofertas"
                   className="rounded-xl border border-neutral-200 px-3 py-2 text-center text-sm font-medium hover:border-obrix-orange hover:bg-obrix-gray"
                 >
-                  Ofertas
+                  Comercios y ofertas
                 </Link>
               </div>
 

@@ -28,6 +28,18 @@ export interface ResultadoProducto {
   coincidePorSinonimo: boolean;
 }
 
+export const ORDENES = ['relevancia', 'precio', 'precio_unidad', 'locales'] as const;
+export type Orden = (typeof ORDENES)[number];
+
+/** `buscar` ya devuelve por relevancia; los demás órdenes se aplican después. */
+export function ordenarResultados(resultados: ResultadoProducto[], orden: Orden): ResultadoProducto[] {
+  const r = [...resultados];
+  if (orden === 'precio') r.sort((a, b) => a.precioMin - b.precioMin);
+  if (orden === 'precio_unidad') r.sort((a, b) => a.unidadBase.localeCompare(b.unidadBase) || a.precioUnidadBaseMin - b.precioUnidadBaseMin);
+  if (orden === 'locales') r.sort((a, b) => b.cantidadLocales - a.cantidadLocales || a.precioMin - b.precioMin);
+  return r;
+}
+
 export interface Faceta {
   valor: string;
   etiqueta: string;

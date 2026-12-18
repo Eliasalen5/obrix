@@ -11,9 +11,13 @@ function claveCliente(h: Headers): string {
   return forwarded || h.get("x-real-ip")?.trim() || "unknown";
 }
 
+/** Límite por IP de las lecturas públicas, sean rutas de la API o páginas. */
+export async function limiteDeLectura() {
+  return obrixLecturaRateLimiter.check(`obrix:lectura:${claveCliente(await headers())}`);
+}
+
 export async function lecturaPublica<T>(fn: () => Promise<T>): Promise<Response> {
-  const h = await headers();
-  const limite = await obrixLecturaRateLimiter.check(`obrix:lectura:${claveCliente(h)}`);
+  const limite = await limiteDeLectura();
   if (!limite.allowed) {
     return Response.json(
       { error: "Demasiadas consultas. Probá de nuevo en un momento." },

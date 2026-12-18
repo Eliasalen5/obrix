@@ -95,4 +95,4 @@ Primer paso de la integración: la app vieja queda como caparazón (diseño, nav
 
 **Se mantiene**: textos legales (aún mencionan pedidos y precios congelados: revisar al definir v3), login y registro de cliente, guards por rol, rate limit, Prisma con `Usuario`, y las pantallas en alcance que se reemplazarán con Obrix (`OfertasManager`, `CatalogoManager`, `SolicitudesManager`, `ProyectoWizard`, `HeroAsistente`).
 
-**Pendiente de limpieza posterior**: `README.md`, `PROMPT.md` y `AGENTS.md` siguen describiendo el sistema anterior; `src/lib/auth/callback.ts` conserva mensajes para rutas retiradas; `/ofertas` y `/comercios` (enlazadas en la barra) todavía no existen.
+**Pendiente de limpieza posterior**: `README.md`, `PROMPT.md` y `AGENTS.md` siguen describiendo el sistema anterior; `src/lib/auth/callback.ts` conserva mensajes para rutas retiradas.

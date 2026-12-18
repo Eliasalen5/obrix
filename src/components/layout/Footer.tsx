@@ -8,8 +8,8 @@ const currentYear = 2026;
 
 const NAV_LINKS = [
   { label: "Inicio", href: "/" },
-  { label: "Categorías", href: "/ofertas" },
-  { label: "Comercios", href: "/comercios" },
+  { label: "Categorías", href: "/#categorias" },
+  { label: "Comercios y ofertas", href: "/ofertas" },
   { label: "Cómo funciona", href: "/ayuda#guia" },
 ];
 
