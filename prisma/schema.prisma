@@ -30,9 +30,32 @@ model Usuario {
   telefono     String   @default("")
   createdAt    DateTime @default(now())
 
-  local Local? @relation(fields: [localId], references: [id], onDelete: SetNull)
+  local     Local?     @relation(fields: [localId], references: [id], onDelete: SetNull)
+  proyectos Proyecto[]
 
   @@index([localId])
+}
+
+/// Chat del asistente que llegó a una recomendación: el historial "Mis proyectos" del cliente.
+model Proyecto {
+  id        String   @id @default(cuid())
+  usuarioId String   @map("usuario_id")
+  /// Identifica la conversación en el navegador: volver a guardarla actualiza el mismo proyecto
+  clave     String
+  titulo    String
+  total     Float
+  /// Nombres de los locales recomendados, para el listado
+  locales   String
+  turnos    Json
+  resultado Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, clave])
+  @@index([usuarioId, updatedAt])
+  @@map("proyectos")
 }
 
 // ---------------------------------------------------------------------------

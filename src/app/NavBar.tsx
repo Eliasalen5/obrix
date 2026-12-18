@@ -41,6 +41,7 @@ function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
     return [
       { href: "/cliente", label: "Mi panel" },
       { href: "/cliente/proyecto", label: "Nuevo proyecto" },
+      { href: "/cliente/proyectos", label: "Mis proyectos" },
       { href: "/cliente/pedidos", label: "Mis pedidos", inactivo: true },
     ];
   }

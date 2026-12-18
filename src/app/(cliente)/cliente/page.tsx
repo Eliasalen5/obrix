@@ -18,6 +18,15 @@ export default function ClientePanel() {
             Contá qué necesitás y generá una cotización comparada.
           </p>
         </Link>
+        <Link
+          href="/cliente/proyectos"
+          className="rounded-xl border border-zinc-200 p-5 transition-colors hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
+        >
+          <h2 className="font-medium">Mis proyectos</h2>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Tus recomendaciones anteriores y la conversación de cada una.
+          </p>
+        </Link>
       </div>
     </div>
   );

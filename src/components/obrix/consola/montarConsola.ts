@@ -3,6 +3,7 @@
 // por dentro; su seguimiento (entradas, salidas y controles de cada etapa) solo se escribe en la consola del
 // navegador cuando se pide (ver `seguimientoActivo`). Los locales y sus ofertas salen del catálogo de Obrix.
 import type { CatalogoConsola } from '@/lib/obrix/dominio/consola';
+import type { ProyectoInput } from '@/lib/validators/proyecto';
 import { motor } from '@/lib/obrix/motor';
 import './consola.css';
 
@@ -51,7 +52,7 @@ const iaDelServidor = {
 };
 
 /** La sesión sigue viva mientras el catálogo no cambie: se puede ir a otra pantalla y volver. */
-let guardada: { firma: string; F: any; escritos: Set<string> } | null = null;
+let guardada: { firma: string; F: any; escritos: Set<string>; clave: string; enviado: string } | null = null;
 
 function firmaCatalogo(c: CatalogoConsola): string {
   return c.locales
@@ -78,7 +79,11 @@ function loguear(sesion: any) {
 }
 
 /** Arma la Consola dentro de `raiz`. Devuelve una función para desmontarla. */
-export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () => void {
+export function montarConsola(
+  raiz: HTMLElement,
+  catalogo: CatalogoConsola,
+  alGuardar?: (proyecto: ProyectoInput) => Promise<boolean>,
+): () => void {
   const O = motor() as any;
   const BARRIOS: Record<string, { lat: number; lng: number }> = O.datos.locales.BARRIOS;
   const LOCALES = catalogo.locales;
@@ -104,9 +109,10 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
   if (!guardada || guardada.firma !== firma) {
     ultimoEventoLogueado = 0;
     const F = O.flujoV2.crear({ sample: async () => iaDelServidor, locales: LOCALES, alCambiar: (sesion: any) => avisar(sesion) });
-    guardada = { firma, F, escritos: new Set() };
+    guardada = { firma, F, escritos: new Set(), clave: crypto.randomUUID(), enviado: '' };
   }
-  const { F, escritos } = guardada;
+  const actual = guardada;
+  const { F, escritos } = actual;
   const vistos = new Set<string>(); // lo que ya se pintó en esta vista (para animar solo lo nuevo)
   const sinMovimiento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let tipeo: { key: string; n: number } | null = null;
@@ -226,6 +232,38 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola): () 
       };
     }
     if ($('reint')) $('reint').onclick = () => F.reintentar();
+    guardarSiHayResultado();
+  }
+
+  /** Guarda el proyecto cuando hay recomendación; si cambia (otra opción, otro pedido), lo actualiza. */
+  function guardarSiHayResultado() {
+    if (!alGuardar || S.fase !== 'recomendado' || S.ocupado) return;
+    const v = F.vista();
+    if (!v) return;
+    const proyecto: ProyectoInput = {
+      clave: actual.clave,
+      turnos: [
+        ...S.turnos.filter(([r]: any) => r !== 'nota').map(([r, x]: any) => ({ rol: r, texto: String(x).slice(0, 4000) })),
+        { rol: 'ia' as const, texto: String(v.mensaje).slice(0, 4000) },
+      ].slice(-100),
+      resultado: {
+        mensaje: String(v.mensaje).slice(0, 3000),
+        total: v.lista.total,
+        grupos: v.lista.grupos.map((g: any) => ({
+          local: g.local,
+          distanciaKm: g.distanciaKm ?? null,
+          items: g.items.map((it: any) => ({ nombre: it.nombre, cantidad: it.cantidad, unidad: it.unidad, producto: it.producto, envases: it.envases, subtotal: it.subtotal })),
+        })),
+        sinElegir: v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`.slice(0, 400)),
+      },
+    };
+    const huella = JSON.stringify(proyecto);
+    if (huella === actual.enviado) return;
+    actual.enviado = huella;
+    alGuardar(proyecto).then(
+      (ok) => { if (!ok) actual.enviado = ''; },
+      () => { actual.enviado = ''; },
+    );
   }
 
   function iniciarTipeo(key: string, texto: string) {

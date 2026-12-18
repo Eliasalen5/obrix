@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const acceso = vi.fn();
+const upsert = vi.fn();
+const findMany = vi.fn();
+const findFirst = vi.fn();
+const deleteMany = vi.fn();
+
+vi.mock("@/lib/auth/apiAuth", () => ({ requireClienteApi: () => acceso() }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    proyecto: {
+      upsert: (a: unknown) => upsert(a),
+      findMany: (a: unknown) => findMany(a),
+      findFirst: (a: unknown) => findFirst(a),
+      deleteMany: (a: unknown) => deleteMany(a),
+    },
+  },
+}));
+
+import { POST } from "@/app/api/v1/proyectos/route";
+import { proyectoService } from "@/lib/services/proyecto.service";
+
+const valido = {
+  clave: "abc12345-def",
+  turnos: [{ rol: "hola", texto: "Hola" }, { rol: "cli", texto: "Quiero pintar un cuarto" }],
+  resultado: {
+    mensaje: "Te conviene este local",
+    total: 100,
+    grupos: [{ local: "Pinturería", distanciaKm: 2, items: [{ nombre: "Látex", cantidad: 4, unidad: "L", producto: "X", envases: "1 × 4 L", subtotal: 100 }] }],
+    sinElegir: [],
+  },
+};
+const pedir = (cuerpo: unknown) => POST(new Request("http://x", { method: "POST", body: JSON.stringify(cuerpo) }) as never);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  acceso.mockResolvedValue({ ok: true, userId: "u1", role: "CLIENTE" });
+  upsert.mockResolvedValue({ id: "p1" });
+  findMany.mockResolvedValue([]);
+});
+
+describe("POST /api/v1/proyectos", () => {
+  it("sin sesión de cliente no guarda nada", async () => {
+    for (const status of [401, 403]) {
+      acceso.mockResolvedValue({ ok: false, status, error: "no" });
+      expect((await pedir(valido)).status).toBe(status);
+    }
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("guarda con el usuario de la sesión (ignora el del cuerpo) y una sola fila por conversación", async () => {
+    expect((await pedir({ ...valido, usuarioId: "otro" })).status).toBe(200);
+    const arg = upsert.mock.calls[0][0];
+    expect(arg.where).toEqual({ usuarioId_clave: { usuarioId: "u1", clave: valido.clave } });
+    expect(arg.create).toMatchObject({ usuarioId: "u1", titulo: "Quiero pintar un cuarto", total: 100, locales: "Pinturería" });
+  });
+
+  it("sin resultado no se guarda: 400", async () => {
+    expect((await pedir({ ...valido, resultado: { ...valido.resultado, grupos: [] } })).status).toBe(400);
+    expect((await pedir({ ...valido, resultado: undefined })).status).toBe(400);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("413 si el cuerpo es enorme", async () => {
+    expect((await pedir({ relleno: "x".repeat(600 * 1024) })).status).toBe(413);
+  });
+});
+
+describe("proyectoService.obtener", () => {
+  it("filtra siempre por el usuario dueño", async () => {
+    await proyectoService.obtener("u1", "p9");
+    expect(findFirst).toHaveBeenCalledWith({ where: { id: "p9", usuarioId: "u1" } });
+  });
+});
