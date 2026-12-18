@@ -26,25 +26,30 @@ export default function Consola() {
   const { datos: catalogo, cargando, error } = useConsulta(() => obrixLecturaApi.obtenerCatalogoConsola(), []);
   const raiz = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const esCliente = (useSession().data?.user as { role?: string } | undefined)?.role === "CLIENTE";
+  const { data: sesion, status } = useSession();
+  const user = sesion?.user as { id?: string; role?: string } | undefined;
+  const usuario = user?.id ?? null;
+  const esCliente = user?.role === "CLIENTE";
+  const sesionLista = status !== "loading";
   const { zona, lista, logueado, cambiar } = useZona();
 
+  // El chat es de quien tiene la sesión: se monta recién cuando se sabe quién es.
   // La Consola lee la cuenta en cada repintado: si cambia la sesión o la zona, solo se repinta.
-  const cuenta = useRef<CuentaConsola>({ lista, logueado, zona, cambiarZona: cambiar, navegar: (url) => router.push(url) });
+  const cuenta = useRef<CuentaConsola>({ lista, logueado, usuario, zona, cambiarZona: cambiar, navegar: (url) => router.push(url) });
   useEffect(() => {
-    cuenta.current = { lista, logueado, zona, cambiarZona: cambiar, navegar: (url) => router.push(url) };
+    cuenta.current = { lista, logueado, usuario, zona, cambiarZona: cambiar, navegar: (url) => router.push(url) };
     repintarConsola();
-  }, [lista, logueado, zona, cambiar, router]);
+  }, [lista, logueado, usuario, zona, cambiar, router]);
 
   useEffect(() => {
-    if (!catalogo || !raiz.current) return;
+    if (!catalogo || !sesionLista || !raiz.current) return;
     return montarConsola(raiz.current, catalogo, { cuenta: () => cuenta.current, alGuardar: esCliente ? guardarProyecto : undefined });
-  }, [catalogo, esCliente]);
+  }, [catalogo, sesionLista, usuario, esCliente]);
 
   if (error) return <Alert type="error" showIcon message="No se pudo cargar el catálogo para el asistente." description={error} />;
   return (
     <>
-      {cargando && !catalogo && (
+      {((cargando && !catalogo) || !sesionLista) && (
         <div className="consola-esqueleto" role="status" aria-label="Cargando el asistente">
           <div className="e-bar" />
           <div className="e-msg" />

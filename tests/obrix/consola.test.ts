@@ -106,7 +106,7 @@ describe('la recomendación espera la confirmación y usa solo la zona del clien
     const f = conLista();
     await f.confirmar('Baradero');
     expect(f.sesion.e3.locales).toHaveLength(0);
-    expect(f.sesion.fase).toBe('recomendado');
+    expect(f.sesion.fase).toBe('confirmar'); // puede elegir otra zona
     expect(f.sesion.e4.error).toMatch(/Baradero/);
   });
 
@@ -121,6 +121,95 @@ describe('la recomendación espera la confirmación y usa solo la zona del clien
     const O = motor();
     expect(O.eleccionV2.CRITERIO.join(' ')).not.toMatch(/distancia|cerca/i);
     expect(O.cubrir.distanciaKm).toBeUndefined();
+  });
+});
+
+describe('el chat se puede dejar y retomar (registro, ingreso, recarga)', () => {
+  const { locales } = catalogoParaConsola(crearDatosSemilla());
+  const O = motor();
+  // La IA de la etapa 4: elige la primera opción de cada necesidad
+  const ia = {
+    json: async (prompt: string) => {
+      const d = JSON.parse(prompt.split('DATOS:\n')[1].split('\n\nRespondé')[0]);
+      return {
+        eleccion: d.necesidades.filter((n: any) => n.opciones.length).map((n: any) => ({ necesidad: n.id, opcion: n.opciones[0].id })),
+        sinElegir: [],
+        mensaje: 'Te conviene esto: {total}.',
+        alternativas: [],
+      };
+    },
+  };
+  const nuevo = (ls = locales) => O.flujoV2.crear({ sample: async () => ia, locales: ls });
+  /** Un chat propio (no de ejemplo) con la lista cerrada, como el de alguien sin cuenta. */
+  const listaCerrada = () => {
+    const ej = nuevo();
+    ej.cargarEjemplo('cuarto');
+    ej.sesion.ejemplo = false;
+    return JSON.parse(JSON.stringify(ej.exportar()));
+  };
+
+  it('vuelve a la lista cerrada con los mismos mensajes y de ahí llega a la recomendación', async () => {
+    const avance = listaCerrada();
+    const f = nuevo();
+    expect(f.restaurar(avance, true)).toBe(true);
+    expect(f.sesion.turnos).toEqual(avance.turnos);
+    expect(f.sesion.fase).toBe('confirmar');
+    await f.confirmar('CABA');
+    expect(f.sesion.fase).toBe('recomendado');
+    expect(f.vista().lista.total).toBeGreaterThan(0);
+  });
+
+  it('una recomendación hecha vuelve igual; si el catálogo cambió, conserva la lista y se confirma de nuevo', async () => {
+    const f = nuevo();
+    f.restaurar(listaCerrada(), true);
+    await f.confirmar('CABA');
+    const avance = JSON.parse(JSON.stringify(f.exportar()));
+
+    const igual = nuevo();
+    expect(igual.restaurar(avance, true)).toBe(true);
+    expect(igual.vista()).toEqual(f.vista());
+
+    const cambio = nuevo(locales.map((l) => ({ ...l, ofertas: l.ofertas.map((o) => ({ ...o, precio: o.precio * 2 })) })));
+    expect(cambio.restaurar(avance, false)).toBe(true);
+    expect(cambio.sesion.fase).toBe('confirmar');
+    expect(cambio.vista()).toBeNull();
+    expect(cambio.sesion.turnos).toEqual(avance.turnos);
+  });
+
+  it('una alternativa igual a lo elegido se descarta sin perder la recomendación', async () => {
+    const repetida = {
+      json: async (prompt: string) => {
+        const r = await ia.json(prompt);
+        return { ...r, alternativas: [{ titulo: 'Otra', texto: 'Es lo mismo.', cambios: [r.eleccion[0]] }] };
+      },
+    };
+    const f = O.flujoV2.crear({ sample: async () => repetida, locales });
+    f.restaurar(listaCerrada(), true);
+    await f.confirmar('CABA');
+    expect(f.sesion.e4.error).toBe('');
+    expect(f.sesion.fase).toBe('recomendado');
+    expect(f.vista().alternativas).toEqual([]);
+  });
+
+  it('una charla a medias vuelve como charla; mientras la IA responde no se exporta', () => {
+    const f = nuevo();
+    f.sesion.turnos.push(['cli', 'quiero pintar'], ['ia', '¿Cuánto mide?']);
+    const avance = f.exportar();
+    const g = nuevo();
+    expect(g.restaurar(avance, true)).toBe(true);
+    expect(g.sesion.fase).toBe('charla');
+    expect(g.sesion.turnos).toHaveLength(3);
+    g.sesion.ocupado = true;
+    expect(g.exportar()).toBeNull();
+  });
+
+  it('algo guardado que no se entiende no rompe: arranca un chat nuevo', () => {
+    for (const malo of [null, {}, { turnos: 'x', estado: {} }, { turnos: [['cli', 'a']], estado: {}, fase: 'confirmar' }]) {
+      const f = nuevo();
+      expect(f.restaurar(malo, true)).toBe(false);
+      expect(f.sesion.fase).toBe('charla');
+      expect(f.sesion.turnos).toHaveLength(1);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,6 +10,7 @@ import { agregarCallbackUrl, resolverCallbackUrl } from "@/lib/auth/callback";
 import FormField from "@/components/forms/FormField";
 import ZonaField from "@/components/forms/ZonaField";
 import { esZona, ZONA_GUARDADA_KEY } from "@/lib/zonas";
+import { hayChatParaContinuar, marcarContinuar, VOLVER_A_CONSOLA } from "@/lib/obrix/cliente/chatGuardado";
 import { fieldErrors, focusFirstError } from "@/lib/forms/fieldErrors";
 
 type Campo =
@@ -19,6 +20,8 @@ type Campo =
   | "password"
   | "confirmPassword"
   | "zona";
+
+const sinCambios = () => () => {};
 
 export default function RegistroClienteForm() {
   const router = useRouter();
@@ -39,6 +42,8 @@ export default function RegistroClienteForm() {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const tieneChat = useSyncExternalStore(sinCambios, hayChatParaContinuar, () => false);
 
   // Si eligió zona en la barra antes de tener cuenta, se la precarga
   useEffect(() => {
@@ -98,7 +103,10 @@ export default function RegistroClienteForm() {
         setLoading(false);
         return;
       }
-      router.push(callbackUrl);
+      // Con un chat empezado vuelve a ese chat; si la lista ya estaba cerrada, sigue directo a la recomendación
+      const destino = hayChatParaContinuar() ? VOLVER_A_CONSOLA : callbackUrl;
+      marcarContinuar();
+      router.push(destino);
       router.refresh();
     } catch {
       setError("Error inesperado");
@@ -114,6 +122,14 @@ export default function RegistroClienteForm() {
           Registrate para armar tu proyecto y comparar cotizaciones.
         </p>
       </div>
+      {tieneChat && (
+        <p
+          role="status"
+          className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200"
+        >
+          Guardamos tu conversación: al crear la cuenta seguís donde la dejaste.
+        </p>
+      )}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <FormField
           id="nombre"

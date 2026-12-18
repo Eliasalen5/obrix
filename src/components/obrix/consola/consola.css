@@ -84,6 +84,7 @@
 .consola form textarea::placeholder { color: #a3a3a3; }
 .consola form textarea:focus-visible { outline: none; }
 .consola .pie { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 4px 2px 12px; flex-wrap: wrap; }
+.consola .pie .ghost { margin-right: auto; padding-left: 0; font-size: 13px; }
 .consola .pie p { margin: 0; font-size: 12.5px; color: var(--sub); flex: 1 1 220px; }
 @media (max-width: 520px) { .consola .pie .prim { width: 100%; } }
 

@@ -3018,12 +3018,16 @@ Respondé SOLO JSON:
   function leer(raw) {
     const r = raw && typeof raw === "object" ? raw : {};
     const par = (x) => ({ necesidad: String((x && x.necesidad) || ""), opcion: String((x && x.opcion) || "") });
-    return {
+    const resp = {
       eleccion: Array.isArray(r.eleccion) ? r.eleccion.map(par) : null,
       sinElegir: Array.isArray(r.sinElegir) ? r.sinElegir.map((x) => ({ necesidad: String((x && x.necesidad) || ""), motivo: String((x && x.motivo) || "") })) : [],
       mensaje: typeof r.mensaje === "string" ? r.mensaje.trim() : "",
       alternativas: Array.isArray(r.alternativas) ? r.alternativas.slice(0, 2).map((a) => ({ titulo: String((a && a.titulo) || "").trim(), texto: String((a && a.texto) || "").trim(), cambios: Array.isArray(a && a.cambios) ? a.cambios.map(par) : [] })) : []
     };
+    // Una alternativa que no cambia nada de lo elegido sobra: se descarta, sin perder una recomendación válida
+    const elegida = new Map((resp.eleccion || []).map((e) => [e.necesidad, e.opcion]));
+    resp.alternativas = resp.alternativas.filter((x) => x.cambios.some((c) => elegida.get(c.necesidad) !== c.opcion));
+    return resp;
   }
 
   /** Números que el asistente puede escribir: los de cantidades, envases y sobrantes (no los precios). */
@@ -3509,7 +3513,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
     async function recomendar(yo, pedido) {
       const e = s.e4, e3 = s.e3 || etapa3(true), ix = EV().indice(e3);
       if (!ix.necesidades.some((x) => x.opciones.length)) {
-        e.error = `Ningún local de ${s.zona || "tu zona"} tiene lo que necesitás.`; s.fase = "recomendado";
+        e.error = `Ningún local de ${s.zona || "tu zona"} tiene lo que necesitás.`; s.fase = "confirmar";   // puede elegir otra zona o cambiar la lista
         registrar(4, "error", "Sin opciones", { necesidades: ix.necesidades }, { resumen: e.error }); return;
       }
       if (pedido) e.pedidos.push(pedido);
@@ -3617,9 +3621,36 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       };
     }
 
+    /** Lo necesario para seguir en otro momento (JSON). null mientras la IA responde: vale lo último exportado. */
+    function exportar() {
+      if (s.ocupado || s.ejemplo) return null;
+      return copia({ turnos: s.turnos, estado: s.estado, devuelto: s.devuelto, estimados: s.estimados, fase: s.fase, zona: s.zona, preferencia: s.preferencia, e4: s.e4 });
+    }
+    /**
+     * Sigue desde lo exportado: las etapas 2 y 3 se vuelven a calcular con el catálogo de ahora.
+     * Si el catálogo cambió, la recomendación ya no vale (precios, opciones) y queda para confirmar de nuevo.
+     */
+    function restaurar(x, mismoCatalogo) {
+      try {
+        const d = copia(x);
+        if (!d || !d.estado || !Array.isArray(d.turnos) || !d.turnos.length || !d.turnos.every((t) => Array.isArray(t) && typeof t[0] === "string" && typeof t[1] === "string")) return false;
+        Object.assign(s, { turnos: d.turnos, estado: d.estado, devuelto: !!d.devuelto, estimados: d.estimados || {}, zona: d.zona || "", preferencia: d.preferencia || "" });
+        if (d.fase !== "charla") {
+          if (!C().salida(s.estado).cerrada) throw new Error("la lista no está cerrada");
+          etapa2(false); etapa3(false);
+          s.fase = "confirmar";
+          if (d.fase === "recomendado" && mismoCatalogo && d.e4 && d.e4.resp && EV().verificar(d.e4.resp, EV().indice(s.e3)).ok) { s.e4 = d.e4; s.fase = "recomendado"; }
+        }
+        return true;
+      } catch (err) {
+        reiniciar(false);
+        return false;
+      }
+    }
+
     reiniciar(false);
     return {
-      sesion: s, enviar, confirmar, reintentar, usarAlternativa, cargarEjemplo, vista,
+      sesion: s, enviar, confirmar, reintentar, usarAlternativa, cargarEjemplo, vista, exportar, restaurar,
       nueva() { reiniciar(false); avisar(); }
     };
   }

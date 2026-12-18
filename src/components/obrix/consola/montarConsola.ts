@@ -6,6 +6,7 @@ import type { CatalogoConsola } from '@/lib/obrix/dominio/consola';
 import type { ProyectoInput } from '@/lib/validators/proyecto';
 import { motor } from '@/lib/obrix/motor';
 import { esZona, ZONAS, type Zona } from '@/lib/zonas';
+import { borrarChat, guardarChat, hayQueContinuar, leerChat, olvidarContinuar, puedeVerChat, VOLVER_A_CONSOLA } from '@/lib/obrix/cliente/chatGuardado';
 import './consola.css';
 
 const esc = (s: unknown) =>
@@ -20,6 +21,7 @@ const HTML = `
   <form data-id="form">
     <textarea data-id="txt" rows="2" aria-label="Mensaje"></textarea>
     <div class="pie">
+      <button class="ghost" type="button" data-id="nueva" hidden>Empezar de nuevo</button>
       <button class="prim" data-id="enviar">Calcular materiales</button>
     </div>
   </form>
@@ -52,8 +54,50 @@ const iaDelServidor = {
   },
 };
 
-/** La sesión sigue viva mientras el catálogo no cambie: se puede ir a otra pantalla y volver. */
-let guardada: { firma: string; F: any; escritos: Set<string>; clave: string; enviado: string } | null = null;
+/** El chat en curso, en memoria (se puede ir a otra pantalla y volver). `persistir` lo copia a la pestaña. */
+let guardada: { de: string | null; firma: string; F: any; escritos: Set<string>; clave: string; enviado: string } | null = null;
+
+/** Guarda el avance para que sobreviva al registro y a una recarga. Mientras la IA responde queda lo último estable. */
+function persistir() {
+  const avance = guardada?.F.exportar();
+  if (!guardada || !avance) return;
+  const { de, firma, clave, enviado } = guardada;
+  guardarChat({ de, firma, clave, enviado, avance });
+}
+
+/** El chat de `usuario` con este catálogo: el que está en memoria, el guardado en la pestaña o uno nuevo. */
+function obtenerChat(O: any, locales: CatalogoConsola['locales'], firma: string, usuario: string | null) {
+  if (guardada && !puedeVerChat(guardada.de, usuario)) guardada = null;
+  if (guardada && (guardada.firma === firma || guardada.F.sesion.ocupado)) {
+    guardada.de = usuario;
+    persistir();
+    return guardada;
+  }
+  let previo = guardada ? { ...guardada, avance: guardada.F.exportar() } : leerChat();
+  if (previo && !puedeVerChat(previo.de, usuario)) {
+    borrarChat();
+    previo = null;
+  }
+  ultimoEventoLogueado = 0;
+  const F = O.flujoV2.crear({
+    sample: async () => iaDelServidor,
+    locales,
+    alCambiar: (sesion: any) => {
+      if (guardada?.F !== F) return; // un chat que ya se dejó atrás
+      persistir();
+      avisar(sesion);
+    },
+  });
+  const sigue = !!previo?.avance && F.restaurar(previo.avance, previo.firma === firma);
+  guardada = { de: usuario, firma, F, escritos: new Set(), clave: sigue ? previo!.clave : crypto.randomUUID(), enviado: sigue ? previo!.enviado : '' };
+  if (sigue) {
+    // Lo que ya se había leído no se vuelve a "escribir"
+    F.sesion.turnos.filter(([r]: any) => r !== 'nota').forEach(([r, x]: any, i: number) => guardada!.escritos.add(`${i}:${r}:${x}`));
+    if (F.vista()) guardada.escritos.add(`rec:${F.vista().mensaje}`);
+    persistir();
+  }
+  return guardada;
+}
 
 function firmaCatalogo(c: CatalogoConsola): string {
   return c.locales
@@ -84,6 +128,8 @@ export interface CuentaConsola {
   /** false mientras se averigua la sesión y la zona. */
   lista: boolean;
   logueado: boolean;
+  /** Id del usuario de la sesión (null sin sesión): el chat es suyo y de nadie más. */
+  usuario: string | null;
   /** Zona del perfil (null si todavía no eligió). */
   zona: Zona | null;
   /** Guarda la zona en el perfil. */
@@ -91,9 +137,6 @@ export interface CuentaConsola {
   /** Va a otra página sin recargar (el chat sigue en memoria). */
   navegar: (url: string) => void;
 }
-
-/** Adónde vuelve quien se registra o ingresa desde la Consola: el asistente del cliente, con el chat intacto. */
-export const VOLVER_A_CONSOLA = '/cliente/proyecto';
 
 export interface OpcionesConsola {
   /** Se lee en cada repintado: la sesión y la zona pueden cambiar con la Consola montada (ver repintarConsola). */
@@ -129,12 +172,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       if (vivo) pintarCliente();
     });
   };
-  if (!guardada || guardada.firma !== firma) {
-    ultimoEventoLogueado = 0;
-    const F = O.flujoV2.crear({ sample: async () => iaDelServidor, locales: LOCALES, alCambiar: (sesion: any) => avisar(sesion) });
-    guardada = { firma, F, escritos: new Set(), clave: crypto.randomUUID(), enviado: '' };
-  }
-  const actual = guardada;
+  const actual = obtenerChat(O, LOCALES, firma, cuenta().usuario);
   const { F, escritos } = actual;
   const vistos = new Set<string>(); // lo que ya se pintó en esta vista (para animar solo lo nuevo)
   const sinMovimiento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -170,6 +208,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   }
   /** Cada mensaje de la IA se "escribe" una sola vez; mientras se escribe, lo que sigue espera. */
   function pintarCliente() {
+    if (continuarTrasRegistro()) return;
     const t: string[] = [];
     let bloquear = false;
     const nuevo = (key: string) => {
@@ -228,13 +267,25 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     if ($('confirmar')) $('confirmar').onclick = confirmar;
     if ($('registrarse')) $('registrarse').onclick = () => cuenta().navegar(`/registro/cliente?callbackUrl=${encodeURIComponent(VOLVER_A_CONSOLA)}`);
     if ($('ingresar')) $('ingresar').onclick = () => cuenta().navegar(`/ingresar?callbackUrl=${encodeURIComponent(VOLVER_A_CONSOLA)}`);
-    if ($('reint')) $('reint').onclick = () => F.reintentar();
+    $('nueva').hidden = S.turnos.length <= 1;
+    $('nueva').disabled = S.ocupado;
+    $('nueva').textContent = S.fase === 'recomendado' ? 'Nuevo proyecto' : 'Empezar de nuevo';
     guardarSiHayResultado();
+  }
+
+  /** Quien se acaba de registrar ya eligió su zona y pidió la recomendación: se la da sin preguntar otra vez. */
+  function continuarTrasRegistro(): boolean {
+    const { lista, logueado, zona } = cuenta();
+    if (!hayQueContinuar() || !lista || !logueado || S.ocupado) return false;
+    olvidarContinuar();
+    if (S.fase !== 'confirmar' || !zona) return false;
+    F.confirmar(zona, S.preferencia);
+    return true;
   }
 
   /** Antes de recomendar: sin sesión pide registrarse (o ingresar); con sesión pide confirmar con la zona del perfil. */
   function tarjetaConfirmar(): string {
-    const error = S.e4.error ? `<p style="color:var(--bad)">${esc(S.e4.error)}</p>${S.zona ? `<button class="prim" type="button" data-id="reint">Reintentar</button>` : ''}` : '';
+    const error = S.e4.error ? `<p role="alert" style="color:var(--bad)">${esc(S.e4.error)} Podés probar otra vez, elegir otra zona o escribir abajo para cambiar la lista.</p>` : '';
     if (!cuenta().lista) return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p class="nota">Un momento…</p></div>`;
     if (!cuenta().logueado)
       return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3>
@@ -295,6 +346,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     const huella = JSON.stringify(proyecto);
     if (huella === actual.enviado) return;
     actual.enviado = huella;
+    persistir();
     alGuardar(proyecto).then(
       (ok) => { if (!ok) actual.enviado = ''; },
       () => { actual.enviado = ''; },
@@ -352,6 +404,22 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   $('chips').addEventListener('click', (ev: any) => {
     const b = ev.target.closest('.chip');
     if (b) F.enviar(b.textContent);
+  });
+  // Dos toques: el primero pregunta, para no perder una charla a medias sin querer
+  $('nueva').addEventListener('click', () => {
+    const b = $('nueva');
+    if (S.fase !== 'recomendado' && b.textContent !== '¿Borrar este chat?') {
+      b.textContent = '¿Borrar este chat?';
+      return;
+    }
+    detenerTipeo();
+    tipeo = null;
+    vistos.clear();
+    escritos.clear();
+    actual.clave = crypto.randomUUID();
+    actual.enviado = '';
+    borrarChat();
+    F.nueva();
   });
   $('msgs').addEventListener('click', (ev: any) => {
     const b = ev.target.closest('[data-alt]');

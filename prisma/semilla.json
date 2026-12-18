@@ -95,111 +95,89 @@
    "id": 1,
    "nombre": "Ferretería El Tornillo",
    "direccion": "Av. Illia 2450",
-   "localidad": "San Justo",
+   "zona": "GBA Oeste",
    "telefono": "11 4651-0000",
-   "mapeoExcel": null,
-   "lat": -34.6835,
-   "lng": -58.5603
+   "mapeoExcel": null
   },
   {
    "id": 2,
    "nombre": "Pinturería Color Sur",
    "direccion": "Av. Rivadavia 13800",
-   "localidad": "Ramos Mejía",
+   "zona": "GBA Oeste",
    "telefono": "11 4656-0000",
-   "mapeoExcel": null,
-   "lat": -34.6416,
-   "lng": -58.565
+   "mapeoExcel": null
   },
   {
    "id": 3,
    "nombre": "Corralón Los Andes",
    "direccion": "Av. Rivadavia 18500",
-   "localidad": "Morón",
+   "zona": "GBA Oeste",
    "telefono": "11 4627-0000",
-   "mapeoExcel": null,
-   "lat": -34.651,
-   "lng": -58.619
+   "mapeoExcel": null
   },
   {
    "id": 4,
    "nombre": "Corralón El Hornero",
    "direccion": "Av. de ejemplo 2100, San Isidro",
-   "localidad": "",
+   "zona": "GBA Norte",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.4785,
-   "lng": -58.5198
+   "mapeoExcel": null
   },
   {
    "id": 5,
    "nombre": "Materiales Ombú",
    "direccion": "Av. de ejemplo 1200, Villa Crespo",
-   "localidad": "",
+   "zona": "CABA",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.6001,
-   "lng": -58.4415
+   "mapeoExcel": null
   },
   {
    "id": 6,
    "nombre": "Pinturería Tres Colores",
    "direccion": "Calle de ejemplo 89, Almagro",
-   "localidad": "",
+   "zona": "CABA",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.608,
-   "lng": -58.419
+   "mapeoExcel": null
   },
   {
    "id": 7,
    "nombre": "Pinturería del Parque",
    "direccion": "Calle de ejemplo 640, Caballito",
-   "localidad": "",
+   "zona": "CABA",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.6175,
-   "lng": -58.437
+   "mapeoExcel": null
   },
   {
    "id": 8,
    "nombre": "Ferretería La Tuerca",
    "direccion": "Calle de ejemplo 455, Palermo",
-   "localidad": "",
+   "zona": "CABA",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.587,
-   "lng": -58.427
+   "mapeoExcel": null
   },
   {
    "id": 9,
    "nombre": "Cerámicas y Sanitarios Pampa",
    "direccion": "Av. de ejemplo 3400, Flores",
-   "localidad": "",
+   "zona": "CABA",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.63,
-   "lng": -58.465
+   "mapeoExcel": null
   },
   {
    "id": 10,
    "nombre": "Casa Eléctrica Sur",
    "direccion": "Calle de ejemplo 1530, Lanús",
-   "localidad": "",
+   "zona": "GBA Sur",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.705,
-   "lng": -58.395
+   "mapeoExcel": null
   },
   {
    "id": 11,
    "nombre": "Megacorralón Oeste",
    "direccion": "Ruta de ejemplo km 22, Morón",
-   "localidad": "",
+   "zona": "GBA Oeste",
    "telefono": "",
-   "mapeoExcel": null,
-   "lat": -34.651,
-   "lng": -58.615
+   "mapeoExcel": null
   }
  ],
  "marcas": [

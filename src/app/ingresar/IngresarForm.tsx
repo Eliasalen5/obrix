@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 import { ROLES, type Role } from "@/lib/auth/constants";
+import { hayChatParaContinuar, VOLVER_A_CONSOLA } from "@/lib/obrix/cliente/chatGuardado";
 import {
   agregarCallbackUrl,
   esDestinoPermitidoPorRol,
@@ -58,7 +59,9 @@ export default function IngresarForm() {
     const callbackValido = Boolean(
       role && esDestinoPermitidoPorRol(role, callbackUrl),
     );
-    const destino = callbackValido ? callbackUrl : (panel ?? "/");
+    // Sin un destino pedido, quien empezó un chat sin cuenta vuelve a ese chat
+    const vuelveAlChat = !callbackValido && role === ROLES.CLIENTE && hayChatParaContinuar();
+    const destino = callbackValido ? callbackUrl : vuelveAlChat ? VOLVER_A_CONSOLA : (panel ?? "/");
     router.push(destino);
     router.refresh();
   }
