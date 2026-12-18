@@ -20,9 +20,10 @@ async function guardarProyecto(proyecto: ProyectoInput): Promise<boolean> {
 
 /**
  * El asistente de Obrix: chat con la IA + lista de compra por local, armado con el catálogo revisado.
+ * `plena`: ocupa todo el alto disponible (vista de proyectos); sin eso es una tarjeta (portada).
  * Antes de recomendar pide registrarse (sin sesión) o confirmar con la zona del perfil (con sesión).
  */
-export default function Consola() {
+export default function Consola({ plena = false }: { plena?: boolean }) {
   const { datos: catalogo, cargando, error } = useConsulta(() => obrixLecturaApi.obtenerCatalogoConsola(), []);
   const raiz = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -43,14 +44,19 @@ export default function Consola() {
 
   useEffect(() => {
     if (!catalogo || !sesionLista || !raiz.current) return;
-    return montarConsola(raiz.current, catalogo, { cuenta: () => cuenta.current, alGuardar: esCliente ? guardarProyecto : undefined });
-  }, [catalogo, sesionLista, usuario, esCliente]);
+    const guardar = async (proyecto: ProyectoInput) => {
+      const ok = await guardarProyecto(proyecto);
+      if (ok) router.refresh(); // el historial del panel lo muestra enseguida
+      return ok;
+    };
+    return montarConsola(raiz.current, catalogo, { cuenta: () => cuenta.current, alGuardar: esCliente ? guardar : undefined });
+  }, [catalogo, sesionLista, usuario, esCliente, router]);
 
   if (error) return <Alert type="error" showIcon message="No se pudo cargar el catálogo para el asistente." description={error} />;
   return (
     <>
       {((cargando && !catalogo) || !sesionLista) && (
-        <div className="consola-esqueleto" role="status" aria-label="Cargando el asistente">
+        <div className={`consola-esqueleto${plena ? " plena" : ""}`} role="status" aria-label="Cargando el asistente">
           <div className="e-bar" />
           <div className="e-msg" />
           <div className="e-msg b" />
@@ -58,7 +64,7 @@ export default function Consola() {
           <div className="e-pie" />
         </div>
       )}
-      <div ref={raiz} />
+      <div ref={raiz} className={plena ? "plena" : undefined} />
     </>
   );
 }

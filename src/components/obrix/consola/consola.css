@@ -44,7 +44,7 @@
 .consola .prim:disabled { opacity: 0.5; cursor: not-allowed; }
 .consola select { padding: 6px 10px; min-height: 36px; }
 /* Conversación */
-.consola .msgs { flex: 1; overflow-y: auto; padding: 14px 8px 6px; display: flex; flex-direction: column; gap: 10px; }
+.consola .msgs { position: relative; flex: 1; overflow-y: auto; padding: 14px 8px 6px; display: flex; flex-direction: column; gap: 10px; }
 .consola .m { max-width: 88%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .consola .m.ia { background: var(--gris); align-self: flex-start; border-bottom-left-radius: 4px; }
 .consola .m.cli { background: var(--negro); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
@@ -58,16 +58,33 @@
 .consola .nota { font-size: 12.5px; color: var(--sub); }
 .consola .tarjeta .campo + .nota { margin: 4px 0 0; }
 .consola .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
-.consola .local { margin-top: 14px; }
-.consola .local h4 { font-size: 15px; display: flex; justify-content: space-between; gap: 8px; border-bottom: 2px solid var(--negro); padding-bottom: 6px; }
-.consola .local h4 span { font-weight: 400; color: var(--sub); font-size: 13px; }
-.consola .li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.consola .li small { color: var(--sub); font-size: 12.5px; grid-column: 1; }
-.consola .li b { font-variant-numeric: tabular-nums; grid-row: 1; grid-column: 2; }
-.consola .rev { color: var(--prop); font-size: 12.5px; grid-column: 1; }
-.consola .aviso { color: var(--prop); font-size: 12.5px; grid-column: 1; }
-.consola .total { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; margin-top: 10px; padding-top: 8px; border-top: 2px solid var(--negro); }
-.consola .total b, .consola .total span:last-child { color: var(--negro); }
+/* Recomendación: total primero, después qué llevar de cada local */
+.consola .tarjeta.rec { container-type: inline-size; width: 100%; background: #fff; border-color: #dcdcdc; padding: 18px 20px; }
+.consola .rec ul { list-style: none; margin: 0; padding: 0; }
+.consola .resumen { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+.consola .resumen b { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.consola .resumen span { color: var(--sub); }
+.consola .local { margin-top: 18px; }
+.consola .local h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 16px; font-weight: 600; }
+.consola .local h3 b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.consola .local .dir { margin: 2px 0 0; font-size: 13px; color: var(--sub); }
+.consola .local ul { margin-top: 8px; border-top: 1px solid var(--negro); }
+.consola .li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.consola .li:last-child { border-bottom: 0; }
+.consola .li small { display: block; color: var(--sub); font-size: 13px; }
+.consola .li .que b { font-weight: 600; }
+.consola .li .llevas { grid-column: 1 / -1; }
+.consola .li .llevas span { font-weight: 600; }
+.consola .li .precio { grid-row: 1; grid-column: 2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.consola .li .rev { grid-column: 1 / -1; margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #874d00; font-size: 13px; line-height: 1.45; }
+@container (min-width: 480px) {
+  .consola .li { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; }
+  .consola .li .llevas { grid-column: 2; grid-row: 1; }
+  .consola .li .precio { grid-column: 3; }
+}
+.consola .sin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: #525252; }
+.consola .sin h3, .consola .tarjeta h3.otras { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: var(--negro); }
+.consola .tarjeta h3.otras { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .consola .alt { border: 1px dashed #bdbdbd; border-radius: 12px; padding: 12px; margin-top: 12px; background: #fff; }
 .consola .alt p { margin: 4px 0 8px; }
 .consola .alt .ghost, .consola .tarjeta .ghost { border: 1px solid #d4d4d4; background: #fff; border-radius: 999px; padding: 6px 16px; }
@@ -98,7 +115,6 @@
 .consola .puntos i:nth-child(3) { animation-delay: 0.3s; }
 .consola .etiqueta { font-size: 13px; }
 .consola .m.nuevo { animation: obx-entra 0.22s ease-out; }
-.consola .msgs { scroll-behavior: smooth; }
 .consola form:focus-within { border-top-color: var(--naranja); }
 .consola form textarea { max-height: 160px; }
 @keyframes obx-cursor { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
@@ -118,3 +134,38 @@
 .consola-esqueleto [class^="e-"], .consola-esqueleto .e-chips span { background: linear-gradient(90deg, #f1f1f1 25%, #e6e6e6 37%, #f1f1f1 63%); background-size: 400% 100%; animation: obx-brillo 1.4s ease infinite; }
 @keyframes obx-brillo { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 @media (prefers-reduced-motion: reduce) { .consola-esqueleto [class^="e-"], .consola-esqueleto .e-chips span { animation: none; } }
+
+/* Vista de proyectos (`plena`): ocupa todo el alto, con el texto en una columna cómoda de leer */
+.consola .guia { display: none; }
+.consola.plena { --columna: max(16px, calc((100% - 760px) / 2)); height: 100%; max-height: none; min-height: 0; border-radius: 0; font-size: 16px; line-height: 1.6; }
+.consola.plena .pane { padding: 0; }
+.consola.plena .msgs { padding: 24px var(--columna) 16px; gap: 18px; }
+.consola.plena .m.cli { max-width: 80%; background: #efefef; color: var(--ink); border-radius: 18px; }
+/* La respuesta va sin globo: se lee como texto corrido */
+.consola.plena .m.ia:not(.tarjeta) { align-self: stretch; max-width: 100%; padding: 0; background: none; border-radius: 0; }
+.consola.plena .m.ia.tarjeta:not(.rec) { background: #fff; border-color: #dcdcdc; padding: 18px 20px; }
+.consola.plena .chips { padding: 4px var(--columna) 10px; }
+.consola.plena form { margin: 0 var(--columna) 16px; border: 1px solid #d4d4d4; border-radius: 20px; padding: 4px 8px 8px; box-shadow: 0 6px 24px -18px rgba(23, 23, 23, 0.5); }
+.consola.plena form:focus-within { border-color: var(--naranja); }
+.consola.plena form textarea { font-size: 16px; }
+.consola.plena .pie { padding: 4px 4px 0; }
+.consola.plena:not(.vacia) form { display: flex; align-items: flex-end; padding: 6px; }
+.consola.plena:not(.vacia) form textarea { flex: 1; padding: 10px 12px; }
+.consola.plena:not(.vacia) .pie { padding: 0; }
+.consola.plena .pie .ghost { display: none; } /* "Nuevo proyecto" está en el panel */
+.consola.plena .pie .prim { width: auto; }
+/* Sin empezar: el saludo y el cuadro de texto al centro */
+.consola.plena.vacia .pane { justify-content: center; }
+.consola.plena.vacia .msgs { flex: none; padding-bottom: 4px; }
+.consola.plena.vacia .m.ia { font-size: clamp(22px, 4vw, 28px); font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+.consola.plena.vacia .guia { display: block; order: 4; margin: 0; padding: 0 var(--columna) 24px; font-size: 14px; color: var(--sub); text-align: center; }
+.consola.plena.vacia .chips { order: 3; justify-content: center; }
+.consola.plena.vacia form { margin-top: 16px; }
+@media (max-width: 520px) { .consola.plena.vacia form textarea { min-height: 96px; } }
+/* Proyecto guardado */
+.consola .cabecera { padding: 16px var(--columna) 12px; border-bottom: 1px solid var(--line); }
+.consola .cabecera h1 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; }
+.consola .cabecera p { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
+.consola .cierre { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px var(--columna); border-top: 1px solid var(--line); font-size: 14px; color: #525252; }
+.consola .cierre p { margin: 0; flex: 1 1 260px; }
+.consola-esqueleto.plena { max-width: 776px; margin: 0 auto; padding-top: 24px; }

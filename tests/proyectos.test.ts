@@ -19,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import { POST } from "@/app/api/v1/proyectos/route";
+import { grupoPorFecha } from "@/lib/proyectos/formato";
 import { proyectoService } from "@/lib/services/proyecto.service";
 
 const valido = {
@@ -57,6 +58,13 @@ describe("POST /api/v1/proyectos", () => {
     expect(arg.create).toMatchObject({ usuarioId: "u1", titulo: "Quiero pintar un cuarto", total: 100, locales: "Pinturería" });
   });
 
+  it("usa el título que entendió la IA y conserva los datos para releer la lista", async () => {
+    const item = { ...valido.resultado.grupos[0].items[0], sobra: "1 L", aviso: "no dice si es «blanco»." };
+    const resultado = { ...valido.resultado, grupos: [{ local: "Pinturería", direccion: "Calle 1", items: [item] }] };
+    expect((await pedir({ ...valido, titulo: "pintar un cuarto", resultado })).status).toBe(200);
+    expect(upsert.mock.calls[0][0].create).toMatchObject({ titulo: "Pintar un cuarto", resultado });
+  });
+
   it("sin resultado no se guarda: 400", async () => {
     expect((await pedir({ ...valido, resultado: { ...valido.resultado, grupos: [] } })).status).toBe(400);
     expect((await pedir({ ...valido, resultado: undefined })).status).toBe(400);
@@ -65,6 +73,18 @@ describe("POST /api/v1/proyectos", () => {
 
   it("413 si el cuerpo es enorme", async () => {
     expect((await pedir({ relleno: "x".repeat(600 * 1024) })).status).toBe(413);
+  });
+});
+
+describe("grupos del historial", () => {
+  it("cuenta los días en hora argentina", () => {
+    const ahora = new Date("2026-12-18T02:30:00Z"); // 17/12 23:30 en Argentina
+    const grupo = (x: string) => grupoPorFecha(new Date(x), ahora);
+    expect(grupo("2026-12-17T03:30:00Z")).toBe("Hoy");
+    expect(grupo("2026-12-17T02:30:00Z")).toBe("Ayer");
+    expect(grupo("2026-12-12T15:00:00Z")).toBe("Últimos 7 días");
+    expect(grupo("2026-12-01T15:00:00Z")).toBe("Últimos 30 días");
+    expect(grupo("2026-10-01T15:00:00Z")).toBe("Más antiguos");
   });
 });
 

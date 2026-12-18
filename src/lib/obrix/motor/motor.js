@@ -3651,7 +3651,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
     reiniciar(false);
     return {
       sesion: s, enviar, confirmar, reintentar, usarAlternativa, cargarEjemplo, vista, exportar, restaurar,
-      nueva() { reiniciar(false); avisar(); }
+      nueva() { s.vuelta = {}; reiniciar(false); avisar(); }   // lo que la IA esté respondiendo ya no cuenta
     };
   }
 

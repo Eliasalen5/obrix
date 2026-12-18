@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { conMayuscula } from "@/lib/proyectos/formato";
 import type { ProyectoInput } from "@/lib/validators/proyecto";
 
 export const MAX_PROYECTOS_POR_USUARIO = 200;
 
 function tituloDe(input: ProyectoInput): string {
-  const primero = input.turnos.find((t) => t.rol === "cli")?.texto.replace(/\s+/g, " ") || "Proyecto";
+  const primero = conMayuscula((input.titulo || input.turnos.find((t) => t.rol === "cli")?.texto || "Proyecto").replace(/\s+/g, " "));
   return primero.length > 80 ? `${primero.slice(0, 77)}…` : primero;
 }
 
@@ -41,7 +42,7 @@ export const proyectoService = {
     return prisma.proyecto.findMany({
       where: { usuarioId },
       orderBy: { updatedAt: "desc" },
-      select: { id: true, titulo: true, total: true, locales: true, updatedAt: true },
+      select: { id: true, clave: true, titulo: true, total: true, locales: true, updatedAt: true },
     });
   },
 

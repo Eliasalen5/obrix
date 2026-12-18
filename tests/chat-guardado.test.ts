@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  borrarChat, guardarChat, hayChatParaContinuar, hayQueContinuar, leerChat, marcarContinuar, olvidarContinuar, puedeVerChat,
+  alPedirChatNuevo, borrarChat, guardarChat, hayChatParaContinuar, hayQueContinuar, leerChat, marcarContinuar, olvidarContinuar, pedirChatNuevo, puedeVerChat,
+  resumenChat, suscribirChat,
   type ChatGuardado,
 } from "@/lib/obrix/cliente/chatGuardado";
 
@@ -64,6 +65,31 @@ describe("chat guardado en la pestaña", () => {
     expect(hayQueContinuar()).toBe(true);
     olvidarContinuar();
     expect(hayQueContinuar()).toBe(false);
+  });
+
+  it("el resumen para el panel: nada hasta que escribe; después, el trabajo que entendió la IA o el primer mensaje", () => {
+    expect(resumenChat()).toBeNull();
+    guardarChat(chat({ avance: { turnos: [["hola", "Hola"]], fase: "charla" } }));
+    expect(resumenChat()).toBeNull();
+    guardarChat(chat());
+    expect(JSON.parse(resumenChat()!)).toEqual({ de: null, clave: "abc12345", titulo: "Quiero pintar" });
+    guardarChat(chat({ avance: { ...chat().avance, estado: { trabajo: "Pintar un dormitorio" } } }));
+    expect(JSON.parse(resumenChat()!).titulo).toBe("Pintar un dormitorio");
+  });
+
+  it("un chat nuevo borra lo guardado, vacía la memoria y avisa al panel", () => {
+    const vaciar = vi.fn(), panel = vi.fn();
+    alPedirChatNuevo(vaciar);
+    guardarChat(chat());
+    const dejar = suscribirChat(panel);
+    pedirChatNuevo();
+    expect(leerChat()).toBeNull();
+    expect(vaciar).toHaveBeenCalledOnce();
+    expect(panel).toHaveBeenCalled();
+    dejar();
+    panel.mockClear();
+    guardarChat(chat());
+    expect(panel).not.toHaveBeenCalled();
   });
 
   it("sin almacenamiento no rompe", () => {

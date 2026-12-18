@@ -1,6 +1,8 @@
 // El chat de la Consola en curso, guardado en la pestaña (sessionStorage): sobrevive al registro, al ingreso y a
 // una recarga, y desaparece al cerrar la pestaña. Hay uno solo: el de la portada y el de /cliente/proyecto son el mismo.
 
+import { conMayuscula } from "@/lib/proyectos/formato";
+
 const CHAT_KEY = "obrix:chat";
 const CONTINUAR_KEY = "obrix:chat:continuar";
 const VERSION = 1;
@@ -25,6 +27,43 @@ export interface ChatGuardado {
   avance: AvanceChat;
 }
 
+const oyentes = new Set<() => void>();
+const avisarCambio = () => oyentes.forEach((f) => f());
+
+/** Avisa cada vez que el chat guardado cambia (para el panel de proyectos). */
+export function suscribirChat(f: () => void): () => void {
+  oyentes.add(f);
+  return () => void oyentes.delete(f);
+}
+
+export interface ResumenChat {
+  de: string | null;
+  clave: string;
+  titulo: string;
+}
+
+/** El chat en curso, resumido como texto JSON (se puede comparar); null si la persona todavía no escribió nada. */
+export function resumenChat(): string | null {
+  const c = leerChat();
+  const primero = c?.avance.turnos.find(([rol]) => rol === "cli")?.[1];
+  if (!c || !primero) return null;
+  const trabajo = (c.avance.estado as { trabajo?: unknown } | undefined)?.trabajo;
+  const titulo = (typeof trabajo === "string" && trabajo.trim()) || primero;
+  return JSON.stringify({ de: c.de, clave: c.clave, titulo: conMayuscula(titulo.slice(0, 120)) } satisfies ResumenChat);
+}
+
+/** Cómo vaciar el chat que está en memoria: lo registra la Consola cuando se carga. */
+let vaciarMemoria: () => void = () => {};
+export function alPedirChatNuevo(f: () => void): void {
+  vaciarMemoria = f;
+}
+
+/** Descarta el chat en curso, esté o no la Consola en pantalla. */
+export function pedirChatNuevo(): void {
+  borrarChat();
+  vaciarMemoria();
+}
+
 export function leerChat(): ChatGuardado | null {
   try {
     const c = JSON.parse(window.sessionStorage.getItem(CHAT_KEY) ?? "null");
@@ -41,6 +80,7 @@ export function guardarChat(chat: ChatGuardado): void {
   } catch {
     /* sin almacenamiento: el chat sigue en memoria */
   }
+  avisarCambio();
 }
 
 export function borrarChat(): void {
@@ -50,6 +90,7 @@ export function borrarChat(): void {
   } catch {
     /* nada que borrar */
   }
+  avisarCambio();
 }
 
 /** Un chat sin dueño solo se adopta; uno con dueño no lo ve nadie más (por ejemplo, después de salir de la cuenta). */

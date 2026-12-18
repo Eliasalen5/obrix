@@ -4,9 +4,10 @@
 // navegador cuando se pide (ver `seguimientoActivo`). Los locales y sus ofertas salen del catálogo de Obrix.
 import type { CatalogoConsola } from '@/lib/obrix/dominio/consola';
 import type { ProyectoInput } from '@/lib/validators/proyecto';
+import { resultadoDe } from './resultado';
 import { motor } from '@/lib/obrix/motor';
 import { esZona, ZONAS, type Zona } from '@/lib/zonas';
-import { borrarChat, guardarChat, hayQueContinuar, leerChat, olvidarContinuar, puedeVerChat, VOLVER_A_CONSOLA } from '@/lib/obrix/cliente/chatGuardado';
+import { alPedirChatNuevo, borrarChat, guardarChat, hayQueContinuar, leerChat, olvidarContinuar, pedirChatNuevo, puedeVerChat, VOLVER_A_CONSOLA } from '@/lib/obrix/cliente/chatGuardado';
 import './consola.css';
 
 const esc = (s: unknown) =>
@@ -17,6 +18,7 @@ const num = (x: number) => (Math.round(x * 100) / 100).toLocaleString('es-AR');
 const HTML = `
 <section class="pane cliente" aria-label="Asistente de Obrix">
   <div class="msgs" data-id="msgs" aria-live="polite"></div>
+  <p class="guia">Detallá medidas, cantidad y tipo de ambiente: armo la lista de materiales y te digo dónde conviene comprar.</p>
   <div class="chips" data-id="chips"></div>
   <form data-id="form">
     <textarea data-id="txt" rows="2" aria-label="Mensaje"></textarea>
@@ -99,6 +101,15 @@ function obtenerChat(O: any, locales: CatalogoConsola['locales'], firma: string,
   return guardada;
 }
 
+/** Vacía el chat en memoria. El proyecto que ya tuvo su recomendación queda en el historial. */
+alPedirChatNuevo(() => {
+  if (!guardada) return;
+  guardada.clave = crypto.randomUUID();
+  guardada.enviado = '';
+  guardada.escritos.clear();
+  guardada.F.nueva();
+});
+
 function firmaCatalogo(c: CatalogoConsola): string {
   return c.locales
     .map((l) => `${l.id}@${l.zona}:` + l.ofertas.map((o) => `${o.id}=${o.precio}/${o.stock}/${o.tipoId}/${(o.avisos ?? []).join('|')}`).join(';'))
@@ -180,35 +191,40 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   let reloj: ReturnType<typeof setInterval> | null = null;
   let relojKey = '';
   const S = F.sesion;
+  let seguir = true; // acompañar lo último que llega, salvo que la persona haya subido a leer
+  let altura = 0; // última posición, para saber si subió
 
   /* ───────── Vista del cliente ───────── */
+  // Mismo marcado que RecomendacionGuardada.tsx (el proyecto guardado): si cambia uno, cambia el otro.
   function listaHTML(v: any) {
-    const l = v.lista;
+    const r = resultadoDe(v, S.zona, avisosDe);
+    const varios = r.grupos.length > 1;
     return (
-      l.grupos
+      `<div class="resumen"><b>${pesos(r.total)}</b><span>${varios ? `en ${r.grupos.length} locales` : 'en 1 local'}${r.zona ? ` de ${esc(r.zona)}` : ''}</span></div>` +
+      r.grupos
         .map(
-          (g: any) =>
-            `<div class="local"><h4>${esc(g.local)}<span>${esc(g.direccion || '')}</span></h4>` +
+          (g) =>
+            `<section class="local"><h3><span>${esc(g.local)}</span>${varios ? `<b>${pesos(g.items.reduce((t, it) => t + it.subtotal, 0))}</b>` : ''}</h3>${g.direccion ? `<p class="dir">${esc(g.direccion)}</p>` : ''}<ul>` +
             g.items
               .map(
-                (it: any) =>
-                  `<div class="li"><span>${esc(it.nombre)} · ${num(it.cantidad)} ${esc(it.unidad)}</span><b>${pesos(it.subtotal)}</b>` +
-                  `<small>${esc(it.producto)} · ${esc(it.envases)}${it.sobrante ? ` · sobran ${num(it.sobrante)} ${esc(it.unidadOpcion)}` : ''}${it.stockSinConfirmar ? ' · stock sin confirmar' : ''}</small>` +
-                  (it.coincidencia !== 'coincide' ? `<span class="rev">Revisar: ${esc(it.diferencias.join('; '))}</span>` : '') +
-                  (avisosDe(it).length ? `<span class="aviso">Dato del local sin revisar: ${esc(avisosDe(it).join(' '))}</span>` : '') +
-                  `</div>`,
+                (it) =>
+                  `<li class="li"><div class="que"><b>${esc(it.nombre)}</b><small>${esc(it.producto)}</small></div>` +
+                  `<div class="llevas"><span>${esc(it.envases)}</span><small>Necesitás ${num(it.cantidad)} ${esc(it.unidad)}${it.sobra ? ` · sobran ${esc(it.sobra)}` : ''}</small></div>` +
+                  `<b class="precio">${pesos(it.subtotal)}</b>` +
+                  (it.aviso ? `<p class="rev"><b>Confirmá con el local:</b> ${esc(it.aviso)}</p>` : '') +
+                  `</li>`,
               )
               .join('') +
-            `</div>`,
+            `</ul></section>`,
         )
         .join('') +
-      `<div class="total"><span>Total · ${l.locales === 1 ? '1 local' : l.locales + ' locales'}${S.zona ? ' · ' + esc(S.zona) : ''}</span><span>${pesos(l.total)}</span></div>` +
-      (v.sinElegir.length ? `<p class="nota" style="margin-top:8px">No incluido: ${esc(v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`).join('; '))}</p>` : '')
+      (r.sinElegir.length ? `<section class="sin"><h3>No incluido</h3><ul>${r.sinElegir.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '')
     );
   }
   /** Cada mensaje de la IA se "escribe" una sola vez; mientras se escribe, lo que sigue espera. */
   function pintarCliente() {
     if (continuarTrasRegistro()) return;
+    const alAbrir = !vistos.size;
     const t: string[] = [];
     let bloquear = false;
     const nuevo = (key: string) => {
@@ -216,7 +232,8 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       vistos.add(key);
       return n ? ' nuevo' : '';
     };
-    const burbuja = (cls: string, texto: string, key: string) => {
+    let llegoResultado = false;
+    const burbuja = (cls: string, texto: string, key: string, marca = '') => {
       if (bloquear) return;
       const delIA = cls.startsWith('ia');
       if (delIA && !escritos.has(key)) {
@@ -224,12 +241,12 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
         else {
           if (!tipeo || tipeo.key !== key) tipeo = { key, n: 0 };
           bloquear = true;
-          t.push(`<div class="m ${cls} escribiendo" data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, tipeo.n))}</span><span class="cursor" aria-hidden="true"></span></div>`);
+          t.push(`<div class="m ${cls} escribiendo"${marca} data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, tipeo.n))}</span><span class="cursor" aria-hidden="true"></span></div>`);
           iniciarTipeo(key, texto);
           return;
         }
       }
-      t.push(`<div class="m ${cls}${nuevo(key)}">${esc(texto)}</div>`);
+      t.push(`<div class="m ${cls}${nuevo(key)}"${marca}>${esc(texto)}</div>`);
     };
     const bloque = (html: string, key: string) => {
       if (!bloquear) t.push(html.replace('class="m ', `class="m${nuevo(key)} `));
@@ -240,21 +257,34 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     if (S.fase === 'confirmar' && !S.ocupado) bloque(tarjetaConfirmar(), 'confirmar');
     const v = F.vista();
     if (v && S.fase === 'recomendado') {
-      burbuja('ia', v.mensaje, `rec:${v.mensaje}`);
+      burbuja('ia', v.mensaje, `rec:${v.mensaje}`, ' data-rec');
+      llegoResultado = !bloquear && !vistos.has(`tarjeta:${v.mensaje}`);
       bloque(
-        `<div class="m ia tarjeta">${v.usada != null ? `<div class="usando"><span>Viendo: <b>${esc(v.altTitulo || 'otra opción')}</b></span><button class="ghost" type="button" data-alt="">Volver a la recomendación</button></div>` : ''}${listaHTML(v)}` +
+        `<div class="m ia tarjeta rec">${v.usada != null ? `<div class="usando"><span>Viendo: <b>${esc(v.altTitulo || 'otra opción')}</b></span><button class="ghost" type="button" data-alt="">Volver a la recomendación</button></div>` : ''}${listaHTML(v)}` +
+          (v.alternativas.some((a: any) => a.i !== v.usada) ? '<h3 class="otras">Otras opciones</h3>' : '') +
           v.alternativas
             .filter((a: any) => a.i !== v.usada)
             .map((a: any) => `<div class="alt">${a.titulo ? `<b>${esc(a.titulo)}</b>` : ''}<p>${esc(a.texto)}</p><button class="ghost" type="button" data-alt="${a.i}">Usar esta</button></div>`)
             .join('') +
           `</div>`,
-        'tarjeta',
+        `tarjeta:${v.mensaje}`,
       );
       if (S.e4.error && !bloquear) t.push(`<div class="m sis">${esc(S.e4.error)}</div>`);
     }
     if (S.ocupado) t.push(`<div class="m ia pensando" role="status"><span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span><span class="etiqueta">${S.fase === 'recomendando' ? 'Buscando la mejor opción…' : 'Pensando…'}</span></div>`);
     $('msgs').innerHTML = t.join('');
-    $('msgs').scrollTo({ top: $('msgs').scrollHeight, behavior: sinMovimiento ? 'auto' : 'smooth' });
+    // La recomendación se lee desde el principio; el resto del chat acompaña lo último
+    if (llegoResultado) {
+      seguir = false;
+      $('msgs').scrollTo({ top: $('msgs').querySelector('[data-rec]').offsetTop - 12, behavior: sinMovimiento || alAbrir ? 'auto' : 'smooth' });
+    } else if (seguir) $('msgs').scrollTop = $('msgs').scrollHeight;
+    const vacia = S.turnos.length <= 1 && !S.ocupado;
+    raiz.classList.toggle('vacia', vacia);
+    const filas = vacia || !raiz.classList.contains('plena') ? 2 : 1;
+    if ($('txt').rows !== filas) {
+      $('txt').rows = filas;
+      $('txt').style.height = '';
+    }
     const ops = S.ocupado || bloquear || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
     $('chips').innerHTML = ops.map((o: string) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
     $('txt').placeholder =
@@ -318,6 +348,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
         return;
       }
     }
+    seguir = true;
     F.confirmar(zona, pref);
   }
 
@@ -326,22 +357,15 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     if (!alGuardar || S.fase !== 'recomendado' || S.ocupado) return;
     const v = F.vista();
     if (!v) return;
+    const titulo = String(S.estado.trabajo || '').trim().slice(0, 120);
     const proyecto: ProyectoInput = {
       clave: actual.clave,
+      ...(titulo ? { titulo } : {}),
       turnos: [
         ...S.turnos.filter(([r]: any) => r !== 'nota').map(([r, x]: any) => ({ rol: r, texto: String(x).slice(0, 4000) })),
         { rol: 'ia' as const, texto: String(v.mensaje).slice(0, 4000) },
       ].slice(-100),
-      resultado: {
-        mensaje: String(v.mensaje).slice(0, 3000),
-        total: v.lista.total,
-        grupos: v.lista.grupos.map((g: any) => ({
-          local: g.local,
-          items: g.items.map((it: any) => ({ nombre: it.nombre, cantidad: it.cantidad, unidad: it.unidad, producto: it.producto, envases: it.envases, subtotal: it.subtotal })),
-        })),
-        sinElegir: v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`.slice(0, 400)),
-        ...(S.zona ? { zona: String(S.zona).slice(0, 80) } : {}),
-      },
+      resultado: resultadoDe(v, S.zona, avisosDe),
     };
     const huella = JSON.stringify(proyecto);
     if (huella === actual.enviado) return;
@@ -365,7 +389,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       if (el) {
         const tx = el.querySelector('[data-t]');
         if (tx) tx.textContent = texto.slice(0, tipeo.n);
-        $('msgs').scrollTop = $('msgs').scrollHeight;
+        if (seguir) $('msgs').scrollTop = $('msgs').scrollHeight;
       }
       if (tipeo.n >= texto.length) {
         escritos.add(key);
@@ -387,6 +411,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     if (!t.trim()) return;
     $('txt').value = '';
     ajustarAlto();
+    seguir = true;
     F.enviar(t);
   });
   const ajustarAlto = () => {
@@ -403,7 +428,9 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   });
   $('chips').addEventListener('click', (ev: any) => {
     const b = ev.target.closest('.chip');
-    if (b) F.enviar(b.textContent);
+    if (!b) return;
+    seguir = true;
+    F.enviar(b.textContent);
   });
   // Dos toques: el primero pregunta, para no perder una charla a medias sin querer
   $('nueva').addEventListener('click', () => {
@@ -412,15 +439,18 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       b.textContent = '¿Borrar este chat?';
       return;
     }
-    detenerTipeo();
-    tipeo = null;
-    vistos.clear();
-    escritos.clear();
-    actual.clave = crypto.randomUUID();
-    actual.enviado = '';
-    borrarChat();
-    F.nueva();
+    pedirChatNuevo();
   });
+  $('msgs').addEventListener(
+    'scroll',
+    () => {
+      const m = $('msgs');
+      if (m.scrollHeight - m.scrollTop - m.clientHeight < 40) seguir = true;
+      else if (m.scrollTop < altura) seguir = false;
+      altura = m.scrollTop;
+    },
+    { passive: true },
+  );
   $('msgs').addEventListener('click', (ev: any) => {
     const b = ev.target.closest('[data-alt]');
     if (b) F.usarAlternativa(b.dataset.alt === '' ? null : b.dataset.alt);
@@ -432,6 +462,6 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     detenerTipeo();
     if (avisar === repintar) avisar = () => {};
     raiz.innerHTML = '';
-    raiz.classList.remove('consola');
+    raiz.classList.remove('consola', 'vacia');
   };
 }

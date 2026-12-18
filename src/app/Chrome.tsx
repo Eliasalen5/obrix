@@ -3,16 +3,12 @@
 import { usePathname } from "next/navigation";
 import NavBar from "./NavBar";
 import Footer from "@/components/layout/Footer";
-import { ocultarChromePublico } from "@/lib/ui/chrome";
-
-function useOcultarChromePublico(): boolean {
-  return ocultarChromePublico(usePathname());
-}
+import { ocultarChromePublico, ocultarPiePublico } from "@/lib/ui/chrome";
 
 export function PublicNavBar() {
-  return useOcultarChromePublico() ? null : <NavBar />;
+  return ocultarChromePublico(usePathname()) ? null : <NavBar />;
 }
 
 export function PublicFooter() {
-  return useOcultarChromePublico() ? null : <Footer />;
+  return ocultarPiePublico(usePathname()) ? null : <Footer />;
 }

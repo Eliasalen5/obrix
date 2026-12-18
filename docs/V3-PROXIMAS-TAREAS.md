@@ -18,6 +18,7 @@ después. Nada de esto se pierde: el código sigue en el historial de git
 | Ubicación (18/12/2026) | Zonas fijas en lugar de coordenadas: sin mapa, sin distancias. El cliente guarda su zona en el perfil (se pide en el registro) y el local la suya; la Consola solo recomienda locales de la zona del cliente (coincidencia exacta). Lista en `src/lib/zonas.ts`: las de antes más Baradero y San Pedro; se suman a demanda. |
 | Antes de recomendar (18/12/2026) | Con la lista cerrada, la Consola no recomienda sola: sin sesión pide crear cuenta o ingresar (el chat queda guardado en la pestaña y vuelve a `/cliente/proyecto`); con sesión pide confirmar, con la zona del perfil (se puede cambiar ahí y se guarda). |
 | Chat y registro (18/12/2026) | El chat en curso se guarda en la pestaña y es el mismo en la portada y en `/cliente/proyecto`. Quien se registra con la lista cerrada vuelve a `/cliente/proyecto` y recibe la recomendación con la zona del registro, sin confirmar otra vez; quien ingresa con su cuenta confirma la zona. Al salir de la cuenta el chat deja de verse. |
+| Vista de proyectos (18/12/2026) | `/cliente/proyecto` y `/cliente/proyectos/**` comparten un panel izquierdo (cajón en celular) con el chat en curso, el historial por fecha, buscador y "Nuevo proyecto"; van sin pie de página. Un proyecto guardado se abre tal como quedó, solo lectura; el del chat en curso se puede seguir. Un chat sin recomendación no se guarda en la base: al empezar otro se pregunta antes. |
 
 ## Funciones retiradas de v2 (qué había y dónde estaba)
 

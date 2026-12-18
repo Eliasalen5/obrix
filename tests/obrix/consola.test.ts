@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { resultadoDe } from '@/components/obrix/consola/resultado';
+import { resultadoSchema } from '@/lib/validators/proyecto';
 import { leerArchivo } from '@/lib/obrix/cliente/excel';
 import { obtenerDatos, reiniciarParaPruebas } from './almacen-memoria';
 import * as api from '@/lib/obrix/servidor/api';
@@ -189,6 +191,30 @@ describe('el chat se puede dejar y retomar (registro, ingreso, recarga)', () => 
     expect(f.sesion.e4.error).toBe('');
     expect(f.sesion.fase).toBe('recomendado');
     expect(f.vista().alternativas).toEqual([]);
+  });
+
+  it('lo que se guarda es lo que se ve, y el servidor lo acepta', async () => {
+    const f = nuevo();
+    f.restaurar(listaCerrada(), true);
+    await f.confirmar('CABA');
+    const v = f.vista();
+    const r = resultadoDe(v, 'CABA', () => ['Falta color.']);
+    expect(resultadoSchema.parse(r)).toEqual(r);
+    expect(r.total).toBe(v.lista.total);
+    expect(r.grupos.flatMap((g) => g.items)).toHaveLength(v.lista.grupos.flatMap((g: any) => g.items).length);
+    expect(r.grupos[0].items[0].aviso).toMatch(/Falta color\.$/);
+  });
+
+  it('empezar otro chat mientras la IA responde no mezcla la respuesta vieja', async () => {
+    let responder: (x: unknown) => void = () => {};
+    const f = O.flujoV2.crear({ sample: async () => ({ json: () => new Promise((ok) => (responder = ok)) }), locales });
+    const espera = f.enviar('Quiero pintar');
+    await new Promise((ok) => setTimeout(ok));
+    f.nueva();
+    responder({ mensaje: 'Tarde' });
+    await espera;
+    expect(f.sesion.turnos).toHaveLength(1);
+    expect(f.sesion.ocupado).toBe(false);
   });
 
   it('una charla a medias vuelve como charla; mientras la IA responde no se exporta', () => {
