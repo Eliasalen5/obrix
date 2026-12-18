@@ -50,4 +50,10 @@ export const proyectoService = {
   obtener(usuarioId: string, id: string) {
     return prisma.proyecto.findFirst({ where: { id, usuarioId } });
   },
+
+  /** `false` si no existe o es de otro usuario. Los pedidos hechos desde el proyecto quedan (ver Pedido.proyecto en el esquema). */
+  async borrar(usuarioId: string, id: string): Promise<boolean> {
+    const { count } = await prisma.proyecto.deleteMany({ where: { id, usuarioId } });
+    return count > 0;
+  },
 };

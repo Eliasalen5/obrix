@@ -275,6 +275,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   function pintarCliente() {
     if (continuarTrasRegistro()) return;
     const alAbrir = !vistos.size;
+    const vacia = S.turnos.length <= 1 && !S.ocupado;
     const t: string[] = [];
     let bloquear = false;
     const nuevo = (key: string) => {
@@ -291,7 +292,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
         else {
           if (!tipeo || tipeo.key !== key) tipeo = { key, n: 0 };
           bloquear = true;
-          t.push(`<div class="m ${cls} escribiendo"${marca} data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, tipeo.n))}</span><span class="cursor" aria-hidden="true"></span></div>`);
+          t.push(`<div class="m ${cls} escribiendo"${marca} data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, tipeo.n))}</span><span class="cursor" aria-hidden="true"></span>${vacia ? `<span class="resto" data-resto aria-hidden="true">${esc(texto.slice(tipeo.n))}</span>` : ''}</div>`);
           iniciarTipeo(key, texto);
           return;
         }
@@ -328,14 +329,16 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       seguir = false;
       $('msgs').scrollTo({ top: $('msgs').querySelector('[data-rec]').offsetTop - 12, behavior: sinMovimiento || alAbrir ? 'auto' : 'smooth' });
     } else if (seguir) $('msgs').scrollTop = $('msgs').scrollHeight;
-    const vacia = S.turnos.length <= 1 && !S.ocupado;
     raiz.classList.toggle('vacia', vacia);
     const filas = vacia ? 2 : 1;
     if ($('txt').rows !== filas) {
       $('txt').rows = filas;
       $('txt').style.height = '';
     }
-    const ops = S.ocupado || bloquear || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
+    // Sin empezar, los ejemplos ya ocupan su lugar mientras se escribe el saludo: nada se corre
+    const esperan = vacia && bloquear;
+    $('chips').classList.toggle('esperan', esperan);
+    const ops = S.ocupado || (bloquear && !esperan) || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
     $('chips').innerHTML = ops.map((o: string) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
     $('txt').placeholder =
       S.fase === 'recomendado' ? '¿Querés otra cosa?' : S.turnos.length <= 1 ? 'Contá qué querés hacer. Ej: quiero hacer una parrilla de 1,5 m en el fondo, con ladrillo y cemento.' : 'Escribí tu respuesta…';
@@ -438,6 +441,8 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       if (el) {
         const tx = el.querySelector('[data-t]');
         if (tx) tx.textContent = texto.slice(0, tipeo.n);
+        const resto = el.querySelector('[data-resto]'); // el saludo ocupa su lugar desde el principio
+        if (resto) resto.textContent = texto.slice(tipeo.n);
         if (seguir) $('msgs').scrollTop = $('msgs').scrollHeight;
       }
       if (tipeo.n >= texto.length) {
@@ -464,8 +469,10 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
     F.enviar(t);
   });
   const ajustarAlto = () => {
-    $('txt').style.height = 'auto';
-    $('txt').style.height = Math.min($('txt').scrollHeight, 160) + 'px';
+    // En la portada sin empezar el cuadro no crece: el texto largo se desplaza adentro
+    const fijo = raiz.classList.contains('vacia') && !raiz.classList.contains('plena');
+    $('txt').style.height = fijo ? '' : 'auto';
+    if (!fijo) $('txt').style.height = Math.min($('txt').scrollHeight, 160) + 'px';
     $('enviar').disabled = S.ocupado || !$('txt').value.trim();
   };
   $('txt').addEventListener('input', ajustarAlto);

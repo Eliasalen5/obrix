@@ -119,6 +119,9 @@
 .consola.vacia form textarea { padding: 14px 12px 8px; }
 .consola.vacia .pie { padding: 4px 4px 0; }
 .consola.vacia .chips { order: 3; justify-content: center; padding-bottom: 24px; }
+.consola .chips.esperan { visibility: hidden; }
+.consola .resto { visibility: hidden; }
+.consola.vacia .cursor { position: absolute; }
 @media (max-width: 1023px) { .consola { max-height: calc(100dvh - 150px - env(safe-area-inset-bottom)); } } /* barra de abajo */
 @media (max-width: 520px) {
   .consola { --columna: 16px; }
@@ -165,3 +168,33 @@
 .consola .cierre { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px var(--columna); border-top: 1px solid var(--line); font-size: 14px; color: #525252; }
 .consola .cierre p { margin: 0; flex: 1 1 260px; }
 .consola-esqueleto.plena { max-width: 776px; margin: 0 auto; padding-top: 24px; }
+
+/* Portada: el fondo y la caja del chat son capas separadas. La caja tiene dos alturas fijas, sin empezar y
+   expandida (casi un cuadrado), y nunca crece con el texto: lo que no entra se desplaza adentro. `.lugar` reserva
+   siempre la altura chica, así el fondo no cambia; lo que sobresale al expandirse empuja la sección siguiente. */
+.portada {
+  --alto-vacia: 342px;
+  --alto-chat: max(var(--alto-vacia), min(700px, 100svh - 130px));
+  --sobresale: calc(var(--alto-chat) - var(--alto-vacia));
+  transition: margin-bottom 0.3s ease;
+}
+.portada .lugar { height: var(--alto-vacia); }
+.portada .caja { position: relative; height: var(--alto-vacia); overflow: hidden; transition: height 0.3s ease; }
+.portada .caja > div:not(:empty) { height: 100%; }
+.portada .consola { max-height: none; min-height: 0; border-radius: 0; font-size: 15px; line-height: 1.55; }
+.portada:has(.consola:not(.vacia)) { margin-bottom: max(0px, var(--sobresale) - 80px); }
+.portada:has(.consola:not(.vacia)) .caja { height: var(--alto-chat); }
+.portada:has(.consola:not(.vacia)) .ayuda { visibility: hidden; } /* queda detrás de la caja */
+.portada .consola.vacia .m.ia { font-size: 20px; }
+.portada .consola .tarjeta h3, .portada .consola .local h3 { font-size: 15px; }
+.portada .consola .tarjeta h3.otras, .portada .consola .sin h3 { font-size: 14px; }
+.portada .consola .resumen b { font-size: 24px; }
+@media (min-width: 1024px) { .portada .consola form textarea { font-size: 15px; } } /* con menos de 16px, el celular hace zoom al tocarlo */
+@media (max-width: 1023px) { .portada { --alto-chat: max(var(--alto-vacia), min(700px, 100svh - 150px - env(safe-area-inset-bottom))); } } /* barra de abajo */
+/* La altura chica según el ancho: en pantallas angostas los ejemplos ocupan más renglones */
+@media (max-width: 680px) { .portada { --alto-vacia: 372px; } }
+@media (max-width: 520px) { .portada { --alto-vacia: 434px; } }
+@media (max-width: 359px) { .portada { --alto-vacia: 480px; } }
+/* Con letra agrandada puede no entrar: se desplaza en lugar de cortarse */
+.portada .consola.vacia .pane { justify-content: safe center; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .portada, .portada .caja { transition: none; } }

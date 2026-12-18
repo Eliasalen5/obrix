@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, UnorderedListOutlined } from "@ant-design/icons";
-import { Drawer, Modal } from "antd";
-import { pedirChatNuevo, puedeVerChat, resumenChat, suscribirChat, VOLVER_A_CONSOLA, type ResumenChat } from "@/lib/obrix/cliente/chatGuardado";
+import { DeleteOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { Alert, Drawer, Modal } from "antd";
+import { proyectoApi } from "@/lib/api/proyectoClient";
+import { leerChat, pedirChatNuevo, puedeVerChat, resumenChat, suscribirChat, VOLVER_A_CONSOLA, type ResumenChat } from "@/lib/obrix/cliente/chatGuardado";
 import "./proyectos.css";
 
 export interface ProyectoDelPanel {
@@ -40,7 +41,13 @@ export default function VistaProyectos({ usuario, proyectos, children }: { usuar
   const [abierto, setAbierto] = useState(true); // columna en escritorio
   const [cajon, setCajon] = useState(false); // cajón en celular
   const [preguntar, setPreguntar] = useState(false);
+  const [aBorrar, setABorrar] = useState<ProyectoDelPanel | null>(null);
+  const [borrando, setBorrando] = useState(false);
+  const enviado = useRef(false); // dos clics seguidos: un solo envío
+  const [errorAlBorrar, setErrorAlBorrar] = useState("");
+  const [borrados, setBorrados] = useState<string[]>([]); // salen de la lista sin esperar al servidor
 
+  const visibles = useMemo(() => proyectos.filter((p) => !borrados.includes(p.id)), [proyectos, borrados]);
   const sinGuardar = chat && !proyectos.some((p) => p.clave === chat.clave) ? chat : null;
 
   function empezar() {
@@ -51,8 +58,30 @@ export default function VistaProyectos({ usuario, proyectos, children }: { usuar
   }
   const nuevo = () => (sinGuardar ? setPreguntar(true) : empezar());
 
+  function preguntarBorrar(p: ProyectoDelPanel) {
+    setErrorAlBorrar("");
+    setABorrar(p);
+  }
+  async function borrar() {
+    if (!aBorrar || enviado.current) return;
+    enviado.current = true;
+    setBorrando(true);
+    setErrorAlBorrar("");
+    const r = await proyectoApi.borrar(aBorrar.id);
+    enviado.current = false;
+    setBorrando(false);
+    // 404: ya no estaba (por ejemplo, se borró desde otra pestaña)
+    if (!r.ok && r.status !== 404) return setErrorAlBorrar(r.error);
+    // Si es el del chat en curso, el chat se vacía: si no, al cambiar se volvería a guardar
+    if (leerChat()?.clave === aBorrar.clave) pedirChatNuevo();
+    setBorrados((ids) => [...ids, aBorrar.id]);
+    setABorrar(null);
+    if (pathname === `${VOLVER_A_CONSOLA}/${aBorrar.id}`) router.replace(VOLVER_A_CONSOLA);
+    router.refresh();
+  }
+
   const panel = (
-    <Panel proyectos={proyectos} chat={chat} sinGuardar={sinGuardar} pathname={pathname} alNuevo={nuevo} alElegir={() => setCajon(false)} />
+    <Panel proyectos={visibles} chat={chat} sinGuardar={sinGuardar} pathname={pathname} alNuevo={nuevo} alElegir={() => setCajon(false)} alBorrar={preguntarBorrar} />
   );
 
   return (
@@ -90,6 +119,21 @@ export default function VistaProyectos({ usuario, proyectos, children }: { usuar
       <Modal title="Tenés un chat sin terminar" open={preguntar} onOk={empezar} onCancel={() => setPreguntar(false)} okText="Empezar otro" cancelText="Cancelar">
         <p>Si empezás otro proyecto, se pierde «{sinGuardar?.titulo}». Se guardan solos los que llegan a una recomendación.</p>
       </Modal>
+      <Modal
+        title="¿Borrar este proyecto?"
+        open={!!aBorrar}
+        onOk={borrar}
+        onCancel={() => !borrando && setABorrar(null)}
+        okText="Borrar"
+        cancelText="Cancelar"
+        confirmLoading={borrando}
+        okButtonProps={{ danger: true }}
+        cancelButtonProps={{ disabled: borrando }}
+      >
+        <p>Vas a borrar «{aBorrar?.titulo}». No se puede deshacer.</p>
+        <p>Si hiciste pedidos desde este proyecto, los seguís viendo en Mis pedidos.</p>
+        {errorAlBorrar && <Alert type="error" showIcon role="alert" message="No se pudo borrar el proyecto." description={errorAlBorrar} />}
+      </Modal>
     </ContextoNuevo.Provider>
   );
 }
@@ -101,9 +145,10 @@ interface PanelProps {
   pathname: string;
   alNuevo: () => void;
   alElegir: () => void;
+  alBorrar: (p: ProyectoDelPanel) => void;
 }
 
-function Panel({ proyectos, chat, sinGuardar, pathname, alNuevo, alElegir }: PanelProps) {
+function Panel({ proyectos, chat, sinGuardar, pathname, alNuevo, alElegir, alBorrar }: PanelProps) {
   const [busqueda, setBusqueda] = useState("");
   const grupos = useMemo(() => {
     const q = sinAcentos(busqueda.trim());
@@ -144,11 +189,14 @@ function Panel({ proyectos, chat, sinGuardar, pathname, alNuevo, alElegir }: Pan
             <h2>{grupo}</h2>
             <ul>
               {lista.map((p) => (
-                <li key={p.id}>
+                <li key={p.id} className="proy-fila">
                   <Link href={destino(p)} className="proy-item" aria-current={actual(destino(p))} onClick={alElegir} title={p.titulo}>
                     <span>{p.titulo}</span>
                     <small>{p.detalle}</small>
                   </Link>
+                  <button type="button" className="proy-icono" aria-label={`Borrar el proyecto «${p.titulo}»`} title="Borrar" aria-haspopup="dialog" onClick={() => alBorrar(p)}>
+                    <DeleteOutlined />
+                  </button>
                 </li>
               ))}
             </ul>

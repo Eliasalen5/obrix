@@ -45,6 +45,9 @@ export const proyectoSchema = z.object({
   resultado: resultadoSchema,
 });
 
+/** Id de un proyecto en la URL (cuid). */
+export const idProyectoSchema = z.string().regex(/^[a-z0-9]{20,40}$/, "Id inválido");
+
 export type ProyectoInput = z.infer<typeof proyectoSchema>;
 export type ResultadoProyecto = z.infer<typeof resultadoSchema>;
 export type TurnoProyecto = ProyectoInput["turnos"][number];

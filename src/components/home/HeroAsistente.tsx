@@ -5,19 +5,20 @@ import Consola from "@/components/obrix/consola/Consola";
 
 export default function HeroAsistente() {
   return (
-    <section className="relative isolate overflow-hidden bg-obrix-black text-obrix-white">
-      <Image
-        src="/fondohero.png"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="-z-20 object-cover object-center"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-black/65 sm:bg-gradient-to-r sm:from-black/85 sm:via-black/60 sm:to-black/20"
-      />
+    // El fondo mide siempre lo mismo: la caja del chat es otra capa y, al expandirse, sobresale por abajo
+    // y empuja lo que sigue (ver "Portada" en consola.css).
+    <section className="portada relative isolate text-obrix-white">
+      <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden bg-obrix-black">
+        <Image
+          src="/fondohero.png"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-black/65 sm:bg-gradient-to-r sm:from-black/85 sm:via-black/60 sm:to-black/20" />
+      </div>
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <div className="mx-auto max-w-3xl text-center">
           <p className="inline-flex items-center gap-2 rounded-full bg-obrix-gray px-3 py-1 text-xs font-semibold uppercase tracking-wide text-obrix-black">
@@ -38,10 +39,12 @@ export default function HeroAsistente() {
             Obrix.
           </p>
           <div id="asistente" className="mt-8 text-left">
-            <div className="rounded-2xl border border-neutral-200 bg-obrix-white shadow-[0_24px_70px_-40px_rgba(23,23,23,0.45)] ring-1 ring-black/5">
-              <Consola />
+            <div className="lugar">
+              <div className="caja rounded-2xl border border-neutral-200 bg-obrix-white shadow-[0_24px_70px_-40px_rgba(23,23,23,0.45)] ring-1 ring-black/5">
+                <Consola />
+              </div>
             </div>
-            <p className="mt-3 text-center text-sm text-white">
+            <p className="ayuda mt-3 text-center text-sm text-white">
               Detallá medidas, cantidad y tipo de ambiente: la IA arma la lista de materiales y compara precios.
             </p>
           </div>
