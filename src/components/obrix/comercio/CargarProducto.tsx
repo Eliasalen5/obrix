@@ -71,6 +71,22 @@ export default function CargarProducto() {
   const [formOferta] = Form.useForm();
   const [formNuevo] = Form.useForm();
   const [guardando, setGuardando] = useState(false);
+  // Los formularios solo existen en su paso: los valores se cargan cuando ya están montados,
+  // porque tocar un form de antd antes de que se monte da el aviso "not connected to any Form element".
+  const [valoresOferta, setValoresOferta] = useState<Record<string, unknown> | null>(null);
+  const [valoresNuevo, setValoresNuevo] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    if (paso.tipo === 'existente' && valoresOferta) {
+      formOferta.setFieldsValue(valoresOferta);
+      setValoresOferta(null);
+    }
+    if (paso.tipo === 'nuevo' && valoresNuevo) {
+      formNuevo.resetFields();
+      formNuevo.setFieldsValue(valoresNuevo);
+      setValoresNuevo(null);
+    }
+  }, [paso.tipo, valoresOferta, valoresNuevo, formOferta, formNuevo]);
 
   useEffect(() => {
     const t = texto.trim();
@@ -83,7 +99,7 @@ export default function CargarProducto() {
   }, [texto]);
 
   const elegir = (p: ProductoParecido) => {
-    formOferta.setFieldsValue({
+    setValoresOferta({
       codigoLocal: '',
       nombreOriginal: /^\d{8,14}$/.test(texto.trim()) ? p.producto.nombre : texto.trim(),
       precio: null,
@@ -99,8 +115,7 @@ export default function CargarProducto() {
     const t = texto.trim();
     const esCodigo = /^\d{8,14}$/.test(t);
     const s = esCodigo ? null : await api.sugerirClasificacion(t);
-    formNuevo.resetFields();
-    formNuevo.setFieldsValue({
+    setValoresNuevo({
       nombreOriginal: esCodigo ? '' : t,
       gtin: esCodigo ? t : undefined,
       nombre: s?.nombre ?? '',
