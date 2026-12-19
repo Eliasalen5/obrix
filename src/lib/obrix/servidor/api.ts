@@ -411,10 +411,27 @@ export function crearProductoYOferta(localId: Id, p: DatosProductoNuevo, o: Dato
   });
 }
 
-export function actualizarOferta(ofertaId: Id, cambios: Partial<DatosOferta>): Promise<Oferta> {
+export function actualizarOferta(ofertaId: Id, cambios: Partial<DatosOferta> & { productoId?: Id | null }, opciones: { soloAprobados?: boolean } = {}): Promise<Oferta> {
   return escribir((d) => {
     const oferta = d.ofertas.find((o) => o.id === ofertaId);
     if (!oferta) throw new ErrorDeDatos('La oferta ya no existe.');
+    if (cambios.productoId !== undefined && cambios.productoId !== oferta.productoId) {
+      // Corrección manual del admin: la oferta pasa a otro producto del catálogo (o queda sin producto).
+      const nuevoProducto = cambios.productoId === null ? null : d.productos.find((p) => p.id === cambios.productoId);
+      if (cambios.productoId !== null && !nuevoProducto) throw new ErrorDeDatos('El producto del catálogo ya no existe.');
+      // Un comercio solo puede apuntar a productos ya revisados del catálogo.
+      if (opciones.soloAprobados && nuevoProducto && nuevoProducto.estado !== 'aprobado') throw new ErrorDeDatos('Ese producto todavía no fue aprobado en el catálogo.');
+      oferta.productoId = cambios.productoId;
+      oferta.estadoEmparejamiento = cambios.productoId === null ? 'pendiente' : 'revisado';
+      // Una propuesta que esperaba decisión sobre esta oferta ya no tiene sentido.
+      for (const s of d.sugerencias) {
+        if (s.ofertaId === oferta.id && s.estado === 'pendiente') {
+          s.estado = 'rechazada';
+          s.revisadoPor = revisorActual();
+          s.revisadoAt = ahora();
+        }
+      }
+    }
     const nueva = {
       codigoLocal: cambios.codigoLocal ?? oferta.codigoLocal,
       nombreOriginal: cambios.nombreOriginal ?? oferta.nombreOriginal,

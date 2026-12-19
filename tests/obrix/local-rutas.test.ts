@@ -149,8 +149,16 @@ describe("aislamiento entre locales", () => {
 
     api.actualizarOferta.mockResolvedValue({ id: 10 });
     expect((await oferta.PUT(req("/x", "PUT", { precio: 5 }), ctx("10"))).status).toBe(200);
-    expect(api.actualizarOferta).toHaveBeenCalledWith(10, { precio: 5 });
+    expect(api.actualizarOferta).toHaveBeenCalledWith(10, { precio: 5 }, { soloAprobados: true });
     expect((await oferta.DELETE(req("/x", "DELETE"), ctx("10"))).status).toBe(204);
+  });
+
+  it("un comercio puede cambiar el producto del catálogo de su oferta, solo con productos aprobados", async () => {
+    como("COMERCIO", 1);
+    api.actualizarOferta.mockResolvedValue({ id: 10 });
+    expect((await oferta.PUT(req("/x", "PUT", { productoId: 7 }), ctx("10"))).status).toBe(200);
+    expect(api.actualizarOferta).toHaveBeenLastCalledWith(10, { productoId: 7 }, { soloAprobados: true });
+    expect((await oferta.PUT(req("/x", "PUT", { productoId: 0 }), ctx("10"))).status).toBe(400);
   });
 
   it("no puede ver las filas de la importación de otro local", async () => {

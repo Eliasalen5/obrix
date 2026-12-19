@@ -48,7 +48,7 @@ export function obrixLocalApi(localId?: Id) {
     crearOferta: (productoId: Id, oferta: DatosOferta) => request<Oferta>(url("/ofertas"), json("POST", { productoId, oferta })),
     crearProductoYOferta: (producto: DatosProductoNuevo, oferta: DatosOferta) =>
       request<{ producto: Producto; oferta: Oferta }>(url("/ofertas/nuevo-producto"), json("POST", { producto, oferta })),
-    actualizarOferta: (ofertaId: Id, cambios: Partial<DatosOferta>) =>
+    actualizarOferta: (ofertaId: Id, cambios: Partial<DatosOferta> & { productoId?: Id | null }) =>
       request<Oferta>(url(`/ofertas/${ofertaId}`), json("PUT", cambios)),
     eliminarOferta: (ofertaId: Id) => request<undefined>(url(`/ofertas/${ofertaId}`), { method: "DELETE" }),
 

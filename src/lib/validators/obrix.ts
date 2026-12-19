@@ -169,6 +169,12 @@ export const ofertaCambiosSchema = ofertaSchema
   .partial()
   .refine((c) => Object.keys(c).length > 0, "No hay cambios para guardar");
 
+/** Con productoId se cambia a qué producto del catálogo apunta la oferta (null la deja sin producto). */
+export const ofertaAdminCambiosSchema = ofertaSchema
+  .partial()
+  .extend({ productoId: z.number().int().positive().nullable().optional() })
+  .refine((c) => Object.keys(c).length > 0, "No hay cambios para guardar");
+
 /** El local eligió un producto que ya existe: solo carga su precio. */
 export const crearOfertaSchema = z.object({
   productoId: z.number().int().positive(),

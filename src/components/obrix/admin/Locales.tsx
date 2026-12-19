@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Alert, App, Button, Popconfirm, Space, Table, Tag, Typography } from 'antd';
+import Link from 'next/link';
 import { api, useConsulta } from './api';
 import { obrixAdminApi, type LocalAdmin } from '@/lib/api/obrixAdminClient';
 import { mensajeDeError } from '../comunes';
@@ -76,6 +77,9 @@ export default function Locales() {
             title: '',
             render: (_, l) => (
               <Space>
+                <Link href={`/dashboard/locales/${l.id}`}>
+                  <Button size="small">Productos</Button>
+                </Link>
                 {l.estado !== 'activo' && (
                   <Button type="primary" size="small" loading={trabajando === l.id} onClick={() => cambiar(l, 'activo')}>
                     Activar

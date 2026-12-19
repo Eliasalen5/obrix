@@ -9,6 +9,8 @@ import { api, cruda } from './api';
 import { useConsulta } from '../useConsulta';
 import { SelectorStock } from './CargarProducto';
 import { EtiquetaOferta, EtiquetaProducto, fecha, mensajeDeError } from '../comunes';
+import { EditorOferta, type BuscarProductos } from '../EditorOferta';
+import type { OfertaDetallada } from '@/lib/api/obrixLocalClient';
 import { formatoContenido, formatoPesos, formatoPrecioUnidad } from '@/lib/obrix/dominio/unidades';
 import { normalizarTexto } from '@/lib/obrix/dominio/normalizar';
 import type { Id } from '@/lib/obrix/dominio/tipos';
@@ -57,6 +59,14 @@ function PrecioEditable({ ofertaId, precio, alCambiar }: { ofertaId: Id; precio:
   );
 }
 
+const buscarEnCatalogo: BuscarProductos = async (texto) => {
+  const parecidos = await api.buscarParecidos(texto);
+  return parecidos.map((p) => ({
+    value: p.producto.id,
+    label: `${p.producto.nombre}${p.marca ? ` · ${p.marca}` : ''} · ${formatoContenido(p.producto.contenido, p.producto.unidadCodigo)}`,
+  }));
+};
+
 export default function MisProductos() {
   const { message } = App.useApp();
   const router = useRouter();
@@ -66,6 +76,7 @@ export default function MisProductos() {
   const { datos, cargando, error } = useConsulta(() => cruda.ofertasDelLocal(), [version]);
   const [texto, setTexto] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todas');
+  const [editando, setEditando] = useState<OfertaDetallada | null>(null);
 
   const filas = useMemo(() => {
     const t = normalizarTexto(texto);
@@ -118,22 +129,22 @@ export default function MisProductos() {
         loading={cargando && !datos}
         dataSource={filas}
         size="middle"
-        scroll={{ x: 1400 }}
+        scroll={{ x: 1500 }}
         pagination={{ pageSize: 20, showSizeChanger: false }}
         columns={[
           { title: 'Código', dataIndex: ['oferta', 'codigoLocal'], width: 110 },
+          { title: 'Producto', dataIndex: ['oferta', 'nombreOriginal'], width: 260 },
           {
-            title: 'Producto',
-            render: (_, f) => (
-              <>
-                <div>{f.oferta.nombreOriginal}</div>
-                {f.producto && (
-                  <div className="obx-sec">
-                    En el catálogo: <Link href={`/producto/${f.producto.id}`}>{f.producto.nombre}</Link> <EtiquetaProducto estado={f.producto.estado} />
-                  </div>
-                )}
-              </>
-            ),
+            title: 'Catálogo',
+            width: 280,
+            render: (_, f) =>
+              f.producto ? (
+                <>
+                  <Link href={`/producto/${f.producto.id}`}>{f.producto.nombre}</Link> <EtiquetaProducto estado={f.producto.estado} />
+                </>
+              ) : (
+                <span className="obx-sec">Sin producto del catálogo</span>
+              ),
           },
           { title: 'Marca', dataIndex: 'marca', width: 120, render: (m) => m ?? '—' },
           { title: 'Contenido', width: 110, render: (_, f) => formatoContenido(f.oferta.cantidad, f.oferta.unidadCodigo) },
@@ -172,8 +183,12 @@ export default function MisProductos() {
           { title: 'Actualizado', width: 110, render: (_, f) => fecha(f.oferta.actualizadoAt) },
           {
             title: '',
-            width: 90,
+            width: 150,
             render: (_, f) => (
+              <Space size={0}>
+              <Button size="small" type="link" onClick={() => setEditando(f)}>
+                Editar
+              </Button>
               <Popconfirm
                 title="¿Dejás de vender este producto?"
                 description="Se quita de tu lista y de la búsqueda."
@@ -193,10 +208,21 @@ export default function MisProductos() {
                   Quitar
                 </Button>
               </Popconfirm>
+              </Space>
             ),
           },
         ]}
       />
+      {editando && (
+        <EditorOferta
+          fila={editando}
+          titulo="Editar producto"
+          buscar={buscarEnCatalogo}
+          guardarOferta={api.actualizarOferta}
+          onCerrar={() => setEditando(null)}
+          onGuardado={recargar}
+        />
+      )}
     </div>
   );
 }

@@ -115,7 +115,7 @@ export const obrixAdminApi = {
   metricaRevision: () => request<MetricaRevision>(`${BASE}/revision/metrica`),
 
   // Ofertas de cualquier local
-  actualizarOferta: (ofertaId: Id, cambios: Partial<Pick<Oferta, "precio" | "cantidad" | "unidadCodigo" | "codigoLocal" | "nombreOriginal" | "presentacion">> & { stock?: boolean | null }) =>
+  actualizarOferta: (ofertaId: Id, cambios: Partial<Pick<Oferta, "precio" | "cantidad" | "unidadCodigo" | "codigoLocal" | "nombreOriginal" | "presentacion">> & { stock?: boolean | null; productoId?: Id | null }) =>
     request<Oferta>(`${BASE}/ofertas/${ofertaId}`, json("PUT", cambios)),
   aceptarAvisos: (ofertaId: Id, textos: string[]) => request<Oferta>(`${BASE}/ofertas/${ofertaId}/avisos`, json("POST", { textos })),
 
