@@ -162,7 +162,7 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
   {
     label: "Cuenta",
     items: [
-      { href: "/comercio/perfil", label: "Perfil comercial", icon: "user", soon: true },
+      { href: "/comercio/perfil", label: "Mi perfil", icon: "user" },
       { href: "/comercio/plan", label: "Plan y facturación", icon: "card", soon: true },
     ],
   },
@@ -400,15 +400,13 @@ export default function CommerceShell({
                     ) : null}
                   </div>
                   <div className="p-1.5">
-                    <button
-                      type="button"
-                      disabled
-                      title="Próximamente"
-                      className="flex w-full cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-400"
+                    <Link
+                      href="/comercio/perfil"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"
                     >
                       <Icon name="user" className="h-4 w-4" />
-                      Perfil comercial
-                    </button>
+                      Mi perfil
+                    </Link>
                     <Link
                       href="/"
                       className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-obrix-gray hover:text-obrix-black"

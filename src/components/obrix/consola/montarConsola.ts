@@ -8,6 +8,7 @@ import { pedidoApi, rutaPedidos, textoPedir } from '@/lib/api/pedidoClient';
 import { contenidoDe, gruposPedibles } from '@/lib/pedidos/pedible';
 import { resultadoDe } from './resultado';
 import { motor } from '@/lib/obrix/motor';
+import { obrixLecturaApi } from '@/lib/api/obrixLecturaClient';
 import { esZona, ZONAS, type Zona } from '@/lib/zonas';
 import { alPedirChatNuevo, borrarChat, guardarChat, hayQueContinuar, leerChat, olvidarContinuar, pedirChatNuevo, puedeVerChat, VOLVER_A_CONSOLA } from '@/lib/obrix/cliente/chatGuardado';
 import './consola.css';
@@ -30,6 +31,37 @@ const HTML = `
   </form>
   <button class="ghost nueva" type="button" data-id="nueva" hidden>Empezar de nuevo</button>
 </section>`;
+
+const chipsHTML = (opciones: string[]) => opciones.map((o) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
+const PLACEHOLDER_INICIAL = 'Contá qué querés hacer. Ej: quiero hacer una parrilla de 1,5 m en el fondo, con ladrillo y cemento.';
+/** Un mensaje a medio escribir. `reservar`: lo que falta ya ocupa su lugar, así nada se corre. */
+const escribiendoHTML = (cls: string, marca: string, key: string, texto: string, n: number, reservar: boolean) =>
+  `<div class="m ${cls} escribiendo"${marca} data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, n))}</span><span class="cursor" aria-hidden="true"></span>${reservar ? `<span class="resto" data-resto aria-hidden="true">${esc(texto.slice(n))}</span>` : ''}</div>`;
+
+/** El chat sin empezar, igual al que pinta la Consola al montarse: va en la página desde el servidor. */
+export function htmlInicial(): string {
+  const { SALUDO, INICIOS } = motor().conversacionV2;
+  return HTML.replace('data-id="msgs" aria-live="polite">', (x) => x + escribiendoHTML('ia', '', `0:hola:${SALUDO}`, SALUDO, 0, true))
+    .replace('data-id="chips">', (x) => x + chipsHTML(INICIOS))
+    .replace('aria-label="Mensaje"', (x) => `${x} placeholder="${esc(PLACEHOLDER_INICIAL)}"`)
+    .replace('data-id="enviar"', (x) => `${x} disabled`);
+}
+
+/* El catálogo se pide al abrir la Consola, por detrás del chat: recién hace falta al recomendar. */
+let pedidoCatalogo: Promise<CatalogoConsola> | null = null;
+
+/** Pide el catálogo de ahora. Si falla, el próximo que lo necesite lo vuelve a pedir. */
+export function renovarCatalogo(): Promise<CatalogoConsola> {
+  const pedido = obrixLecturaApi.obtenerCatalogoConsola().then((r) => {
+    if (r.ok) return r.data;
+    throw { code: 'sin_catalogo', message: 'No se pudieron cargar los productos. Probá de nuevo en un momento.' };
+  });
+  pedidoCatalogo = pedido;
+  pedido.catch(() => {
+    if (pedidoCatalogo === pedido) pedidoCatalogo = null;
+  });
+  return pedido;
+}
 
 /** Seguimiento del motor en la consola del navegador: en desarrollo, o en producción con ?obrixTrace=1. */
 function seguimientoActivo(): boolean {
@@ -59,7 +91,7 @@ const iaDelServidor = {
 };
 
 /** El chat en curso, en memoria (se puede ir a otra pantalla y volver). `persistir` lo copia a la pestaña. */
-let guardada: { de: string | null; firma: string; F: any; escritos: Set<string>; clave: string; enviado: string; pedido: { de: string; ids: number[] } | null } | null = null;
+let guardada: { de: string | null; firma: string; catalogo: CatalogoConsola | null; F: any; escritos: Set<string>; clave: string; enviado: string; pedido: { de: string; ids: number[] } | null } | null = null;
 
 /** Guarda el avance para que sobreviva al registro y a una recarga. Mientras la IA responde queda lo último estable. */
 function persistir() {
@@ -69,10 +101,26 @@ function persistir() {
   guardarChat({ de, firma, clave, enviado, pedido, avance });
 }
 
-/** El chat de `usuario` con este catálogo: el que está en memoria, el guardado en la pestaña o uno nuevo. */
-function obtenerChat(O: any, locales: CatalogoConsola['locales'], firma: string, usuario: string | null) {
+/**
+ * Qué falta para mostrar el chat. Uno sin empezar no espera nada. Uno empezado espera la sesión si tiene dueño
+ * (no se le muestra a otro) y, si ya tiene su recomendación, el catálogo (hay que ver si los precios siguen).
+ */
+export function queEspera(usuario: string | null, sesionLista: boolean, hayCatalogo: boolean): 'sesion' | 'catalogo' | null {
+  const enMemoria = guardada && { de: guardada.de, turnos: guardada.F.sesion.turnos, fase: guardada.F.sesion.fase, ocupado: guardada.F.sesion.ocupado };
+  const guardado = enMemoria ? null : leerChat();
+  const c = enMemoria || (guardado && { de: guardado.de, turnos: guardado.avance.turnos, fase: guardado.avance.fase, ocupado: false });
+  if (!c || c.turnos.length <= 1) return null;
+  if (c.de !== null && !sesionLista) return 'sesion';
+  if (!puedeVerChat(c.de, usuario)) return null;
+  return c.fase === 'recomendado' && !c.ocupado && !hayCatalogo ? 'catalogo' : null;
+}
+
+/** El chat de `usuario` con este catálogo (null si todavía no llegó): el que está en memoria, el guardado en la pestaña o uno nuevo. */
+function obtenerChat(O: any, catalogo: CatalogoConsola | null, usuario: string | null) {
+  const firma = catalogo && firmaCatalogo(catalogo);
   if (guardada && !puedeVerChat(guardada.de, usuario)) guardada = null;
-  if (guardada && (guardada.firma === firma || guardada.F.sesion.ocupado)) {
+  // Sin recomendación hecha, el catálogo no importa: se lee el de ahora al recomendar
+  if (guardada && (!firma || guardada.firma === firma || guardada.F.sesion.ocupado || guardada.F.sesion.fase !== 'recomendado')) {
     guardada.de = usuario;
     persistir();
     return guardada;
@@ -85,15 +133,23 @@ function obtenerChat(O: any, locales: CatalogoConsola['locales'], firma: string,
   ultimoEventoLogueado = 0;
   const F = O.flujoV2.crear({
     sample: async () => iaDelServidor,
-    locales,
+    locales: catalogo?.locales ?? [],
+    cargarLocales: async () => {
+      const c = await (pedidoCatalogo ?? renovarCatalogo());
+      if (guardada && guardada.F === F) {
+        guardada.catalogo = c;
+        guardada.firma = firmaCatalogo(c);
+      }
+      return c.locales;
+    },
     alCambiar: (sesion: any) => {
       if (guardada?.F !== F) return; // un chat que ya se dejó atrás
       persistir();
       avisar(sesion);
     },
   });
-  const sigue = !!previo?.avance && F.restaurar(previo.avance, previo.firma === firma);
-  guardada = { de: usuario, firma, F, escritos: new Set(), clave: sigue ? previo!.clave : crypto.randomUUID(), enviado: sigue ? previo!.enviado : '', pedido: (sigue && previo!.pedido) || null };
+  const sigue = !!previo?.avance && F.restaurar(previo.avance, !!firma && previo.firma === firma);
+  guardada = { de: usuario, firma: firma ?? previo?.firma ?? '', catalogo, F, escritos: new Set(), clave: sigue ? previo!.clave : crypto.randomUUID(), enviado: sigue ? previo!.enviado : '', pedido: (sigue && previo!.pedido) || null };
   if (sigue) {
     // Lo que ya se había leído no se vuelve a "escribir"
     F.sesion.turnos.filter(([r]: any) => r !== 'nota').forEach(([r, x]: any, i: number) => guardada!.escritos.add(`${i}:${r}:${x}`));
@@ -150,13 +206,19 @@ export interface CuentaConsola {
   cambiarZona: (zona: Zona) => Promise<boolean>;
   /** Va a otra página sin recargar (el chat sigue en memoria). */
   navegar: (url: string) => void;
+  /** Solo para clientes: guarda el proyecto en su historial. Sin esto tampoco se puede pedir. */
+  alGuardar?: (proyecto: ProyectoInput) => Promise<boolean>;
 }
 
 export interface OpcionesConsola {
   /** Se lee en cada repintado: la sesión y la zona pueden cambiar con la Consola montada (ver repintarConsola). */
   cuenta: () => CuentaConsola;
-  /** Solo para clientes: guarda el proyecto en su historial. Sin esto tampoco se puede pedir. */
-  alGuardar?: (proyecto: ProyectoInput) => Promise<boolean>;
+}
+
+export interface ConsolaMontada {
+  /** Ya se sabe quién es: el chat sin dueño pasa a ser suyo, sin volver a montar. false si el chat es de otra persona. */
+  adoptar: (usuario: string | null) => boolean;
+  desmontar: () => void;
 }
 
 /** Vuelve a pintar la Consola montada (por ejemplo, cuando cambia la sesión o la zona del perfil). */
@@ -164,19 +226,22 @@ export function repintarConsola() {
   avisar();
 }
 
-/** Arma la Consola dentro de `raiz`. Devuelve una función para desmontarla. */
-export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cuenta, alGuardar }: OpcionesConsola): () => void {
+/** Arma la Consola dentro de `raiz` (o usa la que ya vino del servidor). `catalogo` es null si todavía no llegó: ver `queEspera`. */
+export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola | null, { cuenta }: OpcionesConsola): ConsolaMontada {
   const O = motor() as any;
-  const LOCALES = catalogo.locales;
   // Avisos de los controles del catálogo, por oferta: la oferta llega igual, con el aviso a la vista
-  const AVISOS = new Map<string, string[]>(LOCALES.flatMap((l) => l.ofertas.filter((o) => o.avisos?.length).map((o) => [o.id, o.avisos!] as [string, string[]])));
-  const avisosDe = (it: any): string[] => [...new Set<string>((it.lineas ?? []).flatMap((x: any) => AVISOS.get(x.ofertaId) ?? []))];
+  let avisos: { de: CatalogoConsola | null; mapa: Map<string, string[]> } = { de: null, mapa: new Map() };
+  const avisosDe = (it: any): string[] => {
+    if (avisos.de !== actual.catalogo)
+      avisos = { de: actual.catalogo, mapa: new Map((actual.catalogo?.locales ?? []).flatMap((l) => l.ofertas.filter((o) => o.avisos?.length).map((o) => [o.id, o.avisos!] as [string, string[]]))) };
+    return [...new Set<string>((it.lineas ?? []).flatMap((x: any) => avisos.mapa.get(x.ofertaId) ?? []))];
+  };
   raiz.classList.add('consola');
-  raiz.innerHTML = HTML;
+  raiz.classList.remove('esperando');
+  if (!raiz.firstElementChild) raiz.innerHTML = HTML; // la del servidor se conserva, con lo que ya se haya escrito
   const $ = (id: string) => raiz.querySelector(`[data-id="${id}"]`) as any;
   let vivo = true;
 
-  const firma = firmaCatalogo(catalogo);
   let pendiente = false;
   const repintar = (sesion?: any) => {
     loguear(sesion);
@@ -187,8 +252,9 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       if (vivo) pintarCliente();
     });
   };
-  const actual = obtenerChat(O, LOCALES, firma, cuenta().usuario);
+  const actual = obtenerChat(O, catalogo, cuenta().usuario);
   const { F, escritos } = actual;
+  if (F.sesion.turnos.length <= 1) escritos.clear(); // el saludo se escribe cada vez que se abre un chat sin empezar
   const vistos = new Set<string>(); // lo que ya se pintó en esta vista (para animar solo lo nuevo)
   const sinMovimiento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let tipeo: { key: string; n: number } | null = null;
@@ -203,6 +269,10 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
 
   /** Al participar, se acompaña lo último y, en la portada, el chat entero queda a la vista (en Proyectos ya lo está). */
   const acompanar = () => {
+    // Lo que se estaba escribiendo se completa: no demora el mensaje de la persona
+    if (tipeo) escritos.add(tipeo.key);
+    tipeo = null;
+    detenerTipeo();
     seguir = true;
     if (!raiz.classList.contains('plena')) raiz.scrollIntoView({ block: 'start', behavior: sinMovimiento ? 'auto' : 'smooth' });
   };
@@ -237,7 +307,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   /** Lo que se pediría con lo que está a la vista (null si no se puede pedir). */
   function pedible(v: any) {
     const r = resultadoDe(v, S.zona, avisosDe);
-    const grupos = alGuardar ? gruposPedibles(r) : null;
+    const grupos = cuenta().alGuardar ? gruposPedibles(r) : null;
     return grupos && { de: grupos.map(contenidoDe).join('|'), locales: grupos.length, total: r.total };
   }
   /** Mismo marcado que BotonPedido.tsx (el proyecto guardado): si cambia uno, cambia el otro. */
@@ -292,7 +362,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
         else {
           if (!tipeo || tipeo.key !== key) tipeo = { key, n: 0 };
           bloquear = true;
-          t.push(`<div class="m ${cls} escribiendo"${marca} data-tipeo="${esc(key)}"><span data-t>${esc(texto.slice(0, tipeo.n))}</span><span class="cursor" aria-hidden="true"></span>${vacia ? `<span class="resto" data-resto aria-hidden="true">${esc(texto.slice(tipeo.n))}</span>` : ''}</div>`);
+          t.push(escribiendoHTML(cls, marca, key, texto, tipeo.n, vacia));
           iniciarTipeo(key, texto);
           return;
         }
@@ -335,13 +405,11 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
       $('txt').rows = filas;
       $('txt').style.height = '';
     }
-    // Sin empezar, los ejemplos ya ocupan su lugar mientras se escribe el saludo: nada se corre
-    const esperan = vacia && bloquear;
-    $('chips').classList.toggle('esperan', esperan);
-    const ops = S.ocupado || (bloquear && !esperan) || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
-    $('chips').innerHTML = ops.map((o: string) => `<button class="chip" type="button">${esc(o)}</button>`).join('');
+    // Sin empezar, los ejemplos están desde el principio, aunque el saludo se siga escribiendo
+    const ops = S.ocupado || (bloquear && !vacia) || S.fase !== 'charla' ? [] : S.turnos.length === 1 ? O.conversacionV2.INICIOS : S.estado.opciones || [];
+    $('chips').innerHTML = chipsHTML(ops);
     $('txt').placeholder =
-      S.fase === 'recomendado' ? '¿Querés otra cosa?' : S.turnos.length <= 1 ? 'Contá qué querés hacer. Ej: quiero hacer una parrilla de 1,5 m en el fondo, con ladrillo y cemento.' : 'Escribí tu respuesta…';
+      S.fase === 'recomendado' ? '¿Querés otra cosa?' : S.turnos.length <= 1 ? PLACEHOLDER_INICIAL : 'Escribí tu respuesta…';
     $('txt').disabled = S.ocupado;
     $('enviar').disabled = S.ocupado || !$('txt').value.trim();
     $('form').setAttribute('aria-busy', String(S.ocupado));
@@ -408,6 +476,7 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
 
   /** Guarda el proyecto cuando hay recomendación; si cambia (otra opción, otro pedido), lo actualiza. */
   function guardarSiHayResultado() {
+    const { alGuardar } = cuenta();
     if (!alGuardar || S.fase !== 'recomendado' || S.ocupado) return;
     const v = F.vista();
     if (!v) return;
@@ -513,11 +582,20 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola, { cu
   });
   avisar = repintar;
   pintarCliente();
-  return () => {
-    vivo = false;
-    detenerTipeo();
-    if (avisar === repintar) avisar = () => {};
-    raiz.innerHTML = '';
-    raiz.classList.remove('consola', 'vacia');
+  return {
+    adoptar(usuario) {
+      if (!puedeVerChat(actual.de, usuario)) return false;
+      if (actual.de !== usuario) {
+        actual.de = usuario;
+        if (guardada === actual && S.turnos.length > 1) persistir();
+      }
+      return true;
+    },
+    desmontar() {
+      vivo = false;
+      detenerTipeo();
+      if (avisar === repintar) avisar = () => {};
+      raiz.innerHTML = '';
+    },
   };
 }

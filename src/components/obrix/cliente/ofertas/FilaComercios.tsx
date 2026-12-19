@@ -26,7 +26,7 @@ function fotoDe(c: Comercio): string {
 
 function FichaComercio({ c }: { c: Comercio }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-neutral-800 px-4 py-3 text-sm text-neutral-200">
+    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-[#40352f] px-4 py-3 text-sm text-neutral-200">
       <p className="text-base font-semibold text-white">{c.nombre}</p>
       <p className="flex items-center gap-1.5">
         <Icono nombre="lugar" className="h-4 w-4 text-obrix-orange" />
@@ -59,11 +59,11 @@ export default function FilaComercios({ datos }: { datos: DatosOfertas }) {
   const mover = (sentido: 1 | -1) => fila.current?.scrollBy({ left: sentido * fila.current.clientWidth * 0.8, behavior: "smooth" });
 
   return (
-    <section aria-labelledby="titulo-comercios" className="rounded-2xl bg-obrix-black p-4 text-white sm:p-6">
+    <section aria-labelledby="titulo-comercios" className="rounded-2xl bg-[#2f2622] p-4 text-white sm:p-6">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 id="titulo-comercios" className="text-2xl font-bold sm:text-3xl">Comercios y ofertas</h1>
-          <p className="mt-1 text-sm text-neutral-300">
+          <p className="mt-1 text-sm text-stone-300">
             {comercios.length} {comercios.length === 1 ? "comercio disponible" : "comercios disponibles"}. Elegí uno para ver todo lo que vende.
           </p>
         </div>
@@ -74,7 +74,7 @@ export default function FilaComercios({ datos }: { datos: DatosOfertas }) {
               type="button"
               onClick={() => mover(s)}
               aria-label={s < 0 ? "Comercios anteriores" : "Más comercios"}
-              className="cursor-pointer rounded-full border border-neutral-600 p-2 hover:border-obrix-orange hover:bg-neutral-800"
+              className="cursor-pointer rounded-full border border-[#6b5d54] p-2 hover:border-obrix-orange hover:bg-[#40352f]"
             >
               <Icono nombre={s < 0 ? "izquierda" : "derecha"} />
             </button>
@@ -82,7 +82,7 @@ export default function FilaComercios({ datos }: { datos: DatosOfertas }) {
         </div>
       </div>
 
-      <ul ref={fila} className="-mx-1 mt-4 flex snap-x gap-3 overflow-x-auto px-1 pb-3 pt-1 [scrollbar-color:#525252_transparent] [scrollbar-width:thin]">
+      <ul ref={fila} className="-mx-1 mt-4 flex snap-x gap-3 overflow-x-auto px-1 pb-3 pt-1 [scrollbar-color:#6b5d54_transparent] [scrollbar-width:thin]">
         {comercios.map((c) => {
           const elegido = vista.localIds.includes(c.id);
           return (

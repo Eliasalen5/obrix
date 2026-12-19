@@ -79,5 +79,31 @@ export const registroComercioSchema = z
 
 export type RegistroComercioInput = z.infer<typeof registroComercioSchema>;
 
+/** Datos del perfil que se cambian sin volver a pedir la contraseña. La zona es opcional: solo la usan los clientes. */
+export const perfilSchema = z.object({
+  nombre: z.string().trim().min(2, "Nombre requerido (mínimo 2 caracteres)").max(120, "Máximo 120 caracteres"),
+  telefono: z.string().trim().min(6, "Teléfono inválido").max(40, "Máximo 40 caracteres").or(z.literal("")),
+  zona: zonaSchema.optional(),
+});
+
+/** El email es con lo que se ingresa: cambiarlo pide la contraseña. */
+export const cambioEmailSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Contraseña requerida"),
+});
+
+export const cambioPasswordSchema = z
+  .object({
+    actual: z.string().min(1, "Contraseña requerida"),
+    nueva: z.string().min(8, "Mínimo 8 caracteres"),
+    confirmar: z.string(),
+  })
+  .refine((d) => d.nueva === d.confirmar, { message: "Las contraseñas no coinciden", path: ["confirmar"] })
+  .refine((d) => d.nueva !== d.actual, { message: "Elegí una distinta de la actual", path: ["nueva"] });
+
+export type PerfilInput = z.infer<typeof perfilSchema>;
+export type CambioEmailInput = z.infer<typeof cambioEmailSchema>;
+export type CambioPasswordInput = z.infer<typeof cambioPasswordSchema>;
+
 /** Cambio de zona del perfil (cualquier usuario con sesión). */
 export const zonaUsuarioSchema = z.object({ zona: zonaSchema });

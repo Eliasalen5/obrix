@@ -119,7 +119,8 @@
 .consola.vacia form textarea { padding: 14px 12px 8px; }
 .consola.vacia .pie { padding: 4px 4px 0; }
 .consola.vacia .chips { order: 3; justify-content: center; padding-bottom: 24px; }
-.consola .chips.esperan { visibility: hidden; }
+/* Un chat empezado que todavía no se puede mostrar: el lugar queda quieto, sin el saludo */
+.consola.esperando .pane { visibility: hidden; }
 .consola .resto { visibility: hidden; }
 .consola.vacia .cursor { position: absolute; }
 @media (max-width: 1023px) { .consola { max-height: calc(100dvh - 150px - env(safe-area-inset-bottom)); } } /* barra de abajo */
@@ -144,18 +145,6 @@
 @media (prefers-reduced-motion: reduce) {
   .consola .m.nuevo, .consola .puntos i, .consola .cursor { animation: none; }
 }
-/* Carga inicial del asistente (esqueleto) */
-.consola-esqueleto { max-width: 100%; border-radius: 16px; background: #fff; padding: 8px; }
-.consola-esqueleto .e-bar { height: 44px; border-radius: 12px; }
-.consola-esqueleto .e-msg { height: 40px; border-radius: 16px; margin: 14px 8px 0; width: 62%; }
-.consola-esqueleto .e-msg.b { width: 38%; }
-.consola-esqueleto .e-chips { display: flex; gap: 8px; margin: 14px 8px 0; }
-.consola-esqueleto .e-chips span { height: 34px; width: 150px; border-radius: 999px; }
-.consola-esqueleto .e-pie { height: 90px; border-radius: 12px; margin: 14px 4px 4px; }
-.consola-esqueleto [class^="e-"], .consola-esqueleto .e-chips span { background: linear-gradient(90deg, #f1f1f1 25%, #e6e6e6 37%, #f1f1f1 63%); background-size: 400% 100%; animation: obx-brillo 1.4s ease infinite; }
-@keyframes obx-brillo { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
-@media (prefers-reduced-motion: reduce) { .consola-esqueleto [class^="e-"], .consola-esqueleto .e-chips span { animation: none; } }
-
 /* Proyectos (`plena`): ocupa todo el alto, con el texto en una columna cómoda de leer */
 .consola.plena { --columna: max(16px, calc((100% - 760px) / 2)); height: 100%; max-height: none; min-height: 0; border-radius: 0; }
 .consola.plena.vacia .m.ia { font-size: clamp(22px, 4vw, 28px); }
@@ -167,7 +156,6 @@
 .consola .cabecera p { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
 .consola .cierre { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px var(--columna); border-top: 1px solid var(--line); font-size: 14px; color: #525252; }
 .consola .cierre p { margin: 0; flex: 1 1 260px; }
-.consola-esqueleto.plena { max-width: 776px; margin: 0 auto; padding-top: 24px; }
 
 /* Portada: el fondo y la caja del chat son capas separadas. La caja tiene dos alturas fijas, sin empezar y
    expandida (casi un cuadrado), y nunca crece con el texto: lo que no entra se desplaza adentro. `.lugar` reserva

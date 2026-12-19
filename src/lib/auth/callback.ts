@@ -49,6 +49,9 @@ export function mensajeContinuidad(
   if (coincideRuta(destino, "/cliente/pedidos")) {
     return "Ingresá para ver tus pedidos.";
   }
+  if (["/cliente/perfil", "/comercio/perfil", "/dashboard/perfil"].some((r) => coincideRuta(destino, r))) {
+    return "Ingresá para ver tu perfil.";
+  }
   if (coincideRuta(destino, "/cliente")) {
     return "Ingresá para continuar con tu proyecto.";
   }

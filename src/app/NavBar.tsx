@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -21,8 +22,9 @@ import {
 import { esZona, ZONAS } from "@/lib/zonas";
 import { useZona } from "@/components/cuenta/useZona";
 
-const PANEL_POR_ROL: Record<Role, string> = {
-  [ROLES.CLIENTE]: "/cliente",
+/** Adónde lleva el botón "Cuenta" del celular. */
+const CUENTA_POR_ROL: Record<Role, string> = {
+  [ROLES.CLIENTE]: "/cliente/perfil",
   [ROLES.COMERCIO]: "/comercio",
   [ROLES.ADMIN]: "/dashboard",
 };
@@ -38,9 +40,9 @@ type EnlaceCuenta = { href: string; label: string; inactivo?: boolean };
 function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
   if (role === ROLES.CLIENTE) {
     return [
-      { href: "/cliente", label: "Mi panel" },
       { href: "/cliente/proyecto", label: "Proyectos" },
       { href: "/cliente/pedidos", label: "Mis pedidos" },
+      { href: "/cliente/perfil", label: "Mi perfil" },
     ];
   }
   if (role === ROLES.COMERCIO) {
@@ -48,6 +50,7 @@ function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
       { href: "/comercio", label: "Panel de comercio" },
       { href: "/comercio/ofertas", label: "Mis productos" },
       { href: "/comercio/pedidos", label: "Pedidos recibidos" },
+      { href: "/comercio/perfil", label: "Mi perfil" },
     ];
   }
   if (role === ROLES.ADMIN) {
@@ -56,9 +59,26 @@ function enlacesDeCuenta(role?: Role): EnlaceCuenta[] {
       { href: "/dashboard/revision", label: "Cola de revisión" },
       { href: "/dashboard/catalogo", label: "Catálogo maestro" },
       { href: "/solicitudes-comercio", label: "Altas de comercio", inactivo: true },
+      { href: "/dashboard/perfil", label: "Mi perfil" },
     ];
   }
   return [];
+}
+
+const PEDIDOS_POR_ROL: Record<Role, string> = {
+  [ROLES.CLIENTE]: "/cliente/pedidos",
+  [ROLES.COMERCIO]: "/comercio/pedidos",
+  [ROLES.ADMIN]: "/dashboard",
+};
+
+function IconoCarrito() {
+  return (
+    <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3h2l2.4 11.2a2 2 0 002 1.6h8.7a2 2 0 002-1.6L22 7H6" />
+      <circle cx="10" cy="20" r="1" />
+      <circle cx="18" cy="20" r="1" />
+    </svg>
+  );
 }
 
 function Icon({
@@ -82,6 +102,10 @@ function Icon({
   );
 }
 
+/** Lo último que mostró la barra: se pinta de entrada mientras llegan la sesión y la zona, para que nada parpadee. */
+const BARRA_KEY = "obrix:barra";
+type BarraGuardada = { zona: string | null; nombre: string; role: Role | null };
+
 export default function NavBar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -91,25 +115,51 @@ export default function NavBar() {
   const [categoriasOpen, setCategoriasOpen] = useState(false);
   const [cuentaOpen, setCuentaOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [carritoOpen, setCarritoOpen] = useState(false);
   const [busquedaOpen, setBusquedaOpen] = useState(false);
-  const { zona, cambiar: cambiarZonaGuardada } = useZona();
+  const { zona, lista: zonaLista, cambiar: cambiarZonaGuardada } = useZona();
   const [consulta, setConsulta] = useState("");
-  const [hydrated, setHydrated] = useState(false);
+  const [guardada, setGuardada] = useState<BarraGuardada | null>(null);
 
   const categoriasRef = useRef<HTMLDivElement>(null);
   const cuentaRef = useRef<HTMLDivElement>(null);
+  const carritoRef = useRef<HTMLDivElement>(null);
 
+  const sesionLista = status !== "loading";
   const enlacesCuenta = enlacesDeCuenta(role);
   const nombreCuenta =
     session?.user?.name?.split(" ")[0] || (role ? "Mi cuenta" : "Ingresar");
 
-  useEffect(() => {
-    setHydrated(true);
+  useLayoutEffect(() => {
+    try {
+      const crudo = window.localStorage.getItem(BARRA_KEY);
+      if (crudo) setGuardada(JSON.parse(crudo) as BarraGuardada);
+    } catch {
+      /* sin almacenamiento: se muestran los valores por defecto */
+    }
   }, []);
+
+  // Mientras la sesión o la zona cargan, se muestran los últimos valores conocidos.
+  const rolVisible = sesionLista ? (role ?? null) : (guardada?.role ?? null);
+  const nombreVisible = sesionLista ? nombreCuenta : (guardada?.nombre ?? "Ingresar");
+  const zonaVisible = zonaLista ? zona : esZona(guardada?.zona) ? guardada.zona : null;
+
+  useEffect(() => {
+    if (!sesionLista || !zonaLista) return;
+    try {
+      window.localStorage.setItem(
+        BARRA_KEY,
+        JSON.stringify({ zona, nombre: nombreCuenta, role: role ?? null }),
+      );
+    } catch {
+      /* ignorar */
+    }
+  }, [sesionLista, zonaLista, zona, nombreCuenta, role]);
 
   useEffect(() => {
     setCategoriasOpen(false);
     setCuentaOpen(false);
+    setCarritoOpen(false);
     setMenuOpen(false);
     setBusquedaOpen(false);
   }, [pathname]);
@@ -126,11 +176,15 @@ export default function NavBar() {
       if (cuentaRef.current && !cuentaRef.current.contains(target)) {
         setCuentaOpen(false);
       }
+      if (carritoRef.current && !carritoRef.current.contains(target)) {
+        setCarritoOpen(false);
+      }
     }
     function alPresionarTecla(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setCategoriasOpen(false);
         setCuentaOpen(false);
+        setCarritoOpen(false);
         setMenuOpen(false);
         setBusquedaOpen(false);
       }
@@ -301,11 +355,11 @@ export default function NavBar() {
             />
           </form>
 
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden items-center gap-1.5 lg:flex">
             <label htmlFor="zona-header" className="sr-only">
               Zona
             </label>
-            <div className="flex items-center gap-1 rounded-full border border-neutral-600 px-3 py-1.5">
+            <div className="flex w-36 shrink-0 items-center gap-1 rounded-full border border-neutral-600 px-2.5 py-1.5">
               <Icon className="h-4 w-4 text-obrix-orange">
                 <path
                   strokeLinecap="round"
@@ -320,9 +374,9 @@ export default function NavBar() {
               </Icon>
               <select
                 id="zona-header"
-                value={zona ?? ""}
+                value={zonaVisible ?? ""}
                 onChange={(event) => cambiarZona(event.target.value)}
-                className="max-w-[8.5rem] bg-transparent text-sm text-obrix-white focus:outline-none [&>option]:text-obrix-black"
+                className="w-full min-w-0 bg-transparent text-sm text-obrix-white focus:outline-none [&>option]:text-obrix-black"
               >
                 <option value="">Elegí tu zona</option>
                 {ZONAS.map((z) => (
@@ -333,24 +387,56 @@ export default function NavBar() {
               </select>
             </div>
 
-            {role === ROLES.CLIENTE && (
-              <Link
-                href="/cliente/proyecto"
-                aria-label="Armar pedido"
-                title="Armar pedido"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-600 text-obrix-white transition-colors hover:border-obrix-orange hover:bg-neutral-800"
-              >
-                <Icon>
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 3h2l2.4 11.2a2 2 0 002 1.6h8.7a2 2 0 002-1.6L22 7H6"
-                  />
-                  <circle cx="10" cy="20" r="1" />
-                  <circle cx="18" cy="20" r="1" />
-                </Icon>
-              </Link>
-            )}
+            <div ref={carritoRef} className="relative">
+              {rolVisible ? (
+                <Link
+                  href={PEDIDOS_POR_ROL[rolVisible]}
+                  aria-label="Mis pedidos"
+                  title="Mis pedidos"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-600 text-obrix-white transition-colors hover:border-obrix-orange hover:bg-neutral-800"
+                >
+                  <IconoCarrito />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCarritoOpen((open) => !open);
+                    setCuentaOpen(false);
+                    setCategoriasOpen(false);
+                  }}
+                  aria-label="Mis pedidos"
+                  aria-expanded={carritoOpen}
+                  aria-controls="menu-carrito"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-600 text-obrix-white transition-colors hover:border-obrix-orange hover:bg-neutral-800"
+                >
+                  <IconoCarrito />
+                </button>
+              )}
+              {carritoOpen && !rolVisible && (
+                <div
+                  id="menu-carrito"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-neutral-200 bg-obrix-white p-4 text-obrix-black shadow-2xl"
+                >
+                  <p className="text-sm font-semibold">Todavía no tenés pedidos</p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    Creá tu cuenta para armar tu proyecto, comparar comercios y hacer tu primer pedido.
+                  </p>
+                  <Link
+                    href="/registro/cliente"
+                    className="mt-3 block rounded-lg bg-obrix-orange px-3 py-2 text-center text-sm font-semibold text-obrix-black transition-colors hover:bg-[#e85c00]"
+                  >
+                    Crear cuenta
+                  </Link>
+                  <Link
+                    href="/ingresar"
+                    className="mt-1 block rounded-lg px-3 py-2 text-center text-xs text-neutral-600 hover:bg-obrix-gray"
+                  >
+                    Ya tengo cuenta
+                  </Link>
+                </div>
+              )}
+            </div>
 
             <div ref={cuentaRef} className="relative">
               <button
@@ -362,9 +448,9 @@ export default function NavBar() {
                 aria-expanded={cuentaOpen}
                 aria-haspopup="true"
                 aria-controls="menu-cuenta"
-                className="flex items-center gap-2 rounded-full border border-neutral-600 px-3 py-1.5 text-sm font-medium transition-colors hover:border-obrix-orange hover:bg-neutral-800"
+                className="flex w-28 items-center gap-1.5 rounded-full border border-neutral-600 px-2.5 py-1.5 text-sm font-medium transition-colors hover:border-obrix-orange hover:bg-neutral-800"
               >
-                <Icon className="h-4 w-4">
+                <Icon className="h-4 w-4 shrink-0">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -372,7 +458,7 @@ export default function NavBar() {
                   />
                   <circle cx="12" cy="7" r="4" />
                 </Icon>
-                {hydrated && status === "loading" ? "…" : nombreCuenta}
+                <span className="min-w-0 truncate">{nombreVisible}</span>
               </button>
 
               {cuentaOpen && (
@@ -462,7 +548,7 @@ export default function NavBar() {
               </Icon>
             </button>
             <Link
-              href={role ? PANEL_POR_ROL[role] : "/ingresar"}
+              href={role ? CUENTA_POR_ROL[role] : "/ingresar"}
               aria-label={role ? "Mi cuenta" : "Iniciar sesión"}
               className="flex h-10 w-10 items-center justify-center rounded-full text-obrix-white transition-colors hover:bg-neutral-800"
             >
@@ -743,7 +829,7 @@ export default function NavBar() {
             IA
           </Link>
           <Link
-            href={role ? PANEL_POR_ROL[role] : "/ingresar"}
+            href={role ? CUENTA_POR_ROL[role] : "/ingresar"}
             className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-neutral-500"
           >
             <Icon className="h-5 w-5">

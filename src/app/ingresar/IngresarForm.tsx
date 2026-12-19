@@ -14,7 +14,7 @@ import {
 } from "@/lib/auth/callback";
 
 const PANEL_POR_ROL: Record<Role, string> = {
-  [ROLES.CLIENTE]: "/cliente",
+  [ROLES.CLIENTE]: "/cliente/proyecto",
   [ROLES.COMERCIO]: "/comercio",
   [ROLES.ADMIN]: "/dashboard",
 };

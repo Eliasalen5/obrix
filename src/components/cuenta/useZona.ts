@@ -24,6 +24,11 @@ const leer = () => estado;
 const INICIAL: Estado = { zona: null, cargada: false, de: null };
 let pedido: string | null = null;
 
+/** Para quien ya guardó la zona por otro camino (el perfil): la barra y la Consola la toman sin volver a pedirla. */
+export function avisarZona(zona: Zona) {
+  if (estado.cargada) fijar({ ...estado, zona });
+}
+
 export function useZona() {
   const { data, status } = useSession();
   const userId = (data?.user as { id?: string } | undefined)?.id ?? null;

@@ -28,7 +28,7 @@ export default function RegistroClienteForm() {
   const searchParams = useSearchParams();
   const callbackUrl = resolverCallbackUrl(
     searchParams.get("callbackUrl"),
-    "/cliente",
+    "/cliente/proyecto",
   );
 
   const [form, setForm] = useState({

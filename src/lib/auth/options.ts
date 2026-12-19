@@ -30,12 +30,13 @@ export const authOptions: NextAuthOptions = {
         token.email = user.email;
         (token as { ver?: number }).ver =
           (user as SessionUser & { tokenVersion?: number }).tokenVersion ?? 0;
-      } else if (token.email) {
-        // Revalida contra la DB en cada request: refresca rol/nombre, detecta
-        // usuarios eliminados y tokens revocados (tokenVersion).
+      } else if (token.sub) {
+        // Revalida contra la DB en cada request: refresca rol/nombre/email, detecta
+        // usuarios eliminados y tokens revocados (tokenVersion). Por id, no por email:
+        // el email se puede cambiar desde el perfil.
         const u = await prisma.usuario.findUnique({
-          where: { email: token.email },
-          select: { rol: true, nombre: true, tokenVersion: true },
+          where: { id: token.sub },
+          select: { rol: true, nombre: true, email: true, tokenVersion: true },
         });
         const ver = (token as { ver?: number }).ver;
         if (!u || ver !== u.tokenVersion) {
@@ -43,7 +44,8 @@ export const authOptions: NextAuthOptions = {
         } else {
           token.invalid = false;
           token.role = u.rol as Role;
-          token.name = token.name ?? u.nombre;
+          token.name = u.nombre;
+          token.email = u.email;
         }
       }
       return token;
@@ -57,6 +59,7 @@ export const authOptions: NextAuthOptions = {
         su.id = token.sub;
         su.role = token.role as Role;
         session.user.name = token.name as string | undefined;
+        session.user.email = token.email as string | undefined;
       }
       return session;
     },

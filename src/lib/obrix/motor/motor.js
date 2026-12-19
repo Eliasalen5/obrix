@@ -3402,7 +3402,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 
   function crear(opts) {
     const o = opts || {};
-    const todos = o.locales || [];
+    let todos = o.locales || [];
     /** Los locales de la zona del cliente (sin zona confirmada: ninguno). */
     const locales = () => (s.zona ? todos.filter((l) => l.zona === s.zona) : []);
     let ctrl = null, n = 0;
@@ -3581,7 +3581,15 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       if (preferencia != null) s.preferencia = String(preferencia).trim();
       registrar(4, "entrada", "El cliente confirma", { zona: s.zona, preferencia: s.preferencia }, { resumen: s.zona + (s.preferencia ? ` · «${s.preferencia}»` : "") });
       s.e4 = { resp: null, usada: null, pedidos: [], error: "", mensajeFinal: "", firma: "" };
-      return correr(async (yo) => { etapa3(true); await recomendar(yo); });
+      return correr(async (yo) => {
+        if (o.cargarLocales) {   // Obrix integrado: el catálogo se carga aparte; recién acá hace falta
+          const ls = await o.cargarLocales();
+          if (yo !== s.vuelta) return;
+          todos = ls || [];
+        }
+        etapa3(true);
+        await recomendar(yo);
+      });
     }
     function reintentar() { return correr((yo) => recomendar(yo)); }
     function usarAlternativa(i) {

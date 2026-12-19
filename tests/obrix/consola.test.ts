@@ -162,6 +162,25 @@ describe('el chat se puede dejar y retomar (registro, ingreso, recarga)', () => 
     expect(f.vista().lista.total).toBeGreaterThan(0);
   });
 
+  it('el catálogo puede llegar después: se carga al recomendar y, si falla, se puede probar de nuevo', async () => {
+    let falla = true;
+    const cargarLocales = vi.fn(async () => {
+      if (falla) throw { code: 'sin_catalogo', message: 'No se pudieron cargar los productos.' };
+      return locales;
+    });
+    const f = O.flujoV2.crear({ sample: async () => ia, cargarLocales });
+    f.restaurar(listaCerrada(), false);
+    expect(cargarLocales).not.toHaveBeenCalled();
+    await f.confirmar('CABA');
+    expect(f.sesion.fase).toBe('confirmar');
+    expect(f.sesion.ocupado).toBe(false);
+    expect(f.sesion.turnos.at(-1)).toEqual(['sis', 'No se pudieron cargar los productos.']);
+    falla = false;
+    await f.confirmar('CABA');
+    expect(f.sesion.fase).toBe('recomendado');
+    expect(f.vista().lista.total).toBeGreaterThan(0);
+  });
+
   it('una recomendación hecha vuelve igual; si el catálogo cambió, conserva la lista y se confirma de nuevo', async () => {
     const f = nuevo();
     f.restaurar(listaCerrada(), true);
