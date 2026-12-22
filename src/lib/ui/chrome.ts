@@ -10,3 +10,8 @@ export function ocultarChromePublico(
     pathname.startsWith("/comercio/solicitud/");
   return !esSolicitud;
 }
+
+/** La página de proyectos del cliente ocupa toda la pantalla: lleva la barra, pero no el pie. */
+export function ocultarPiePublico(pathname: string | null | undefined): boolean {
+  return ocultarChromePublico(pathname) || /^\/cliente\/proyecto(\/|$)/.test(pathname ?? "");
+}

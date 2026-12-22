@@ -240,10 +240,35 @@ export const busquedaIaRateLimiter = createRateLimiter({
   onStoreError: "deny",
 });
 
-export const visionRateLimiter = createRateLimiter({
-  limit: resolveLimitPerMin(),
+/** Lecturas públicas de Obrix (buscador, ficha, comparador, Consola). Por IP; si el store falla, deja pasar. */
+export const OBRIX_LECTURA_LIMIT_PER_MIN = 120;
+
+export function resolveObrixLecturaLimitPerMin(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const raw = Number(env.OBRIX_READ_LIMIT_PER_MIN);
+  if (!Number.isFinite(raw) || raw <= 0) return OBRIX_LECTURA_LIMIT_PER_MIN;
+  return Math.floor(raw);
+}
+
+export const obrixLecturaRateLimiter = createRateLimiter({
+  limit: resolveObrixLecturaLimitPerMin(),
   windowMs: RATE_LIMIT_WINDOW_MS,
-  prefix: "obrix:rl:vision",
+  prefix: "obrix:rl:lectura",
+  onStoreError: "allow",
+});
+
+/** La IA de la Consola: por IP, estricto porque cada llamada usa el modelo. Si el store falla, no deja pasar. */
+export function resolveObrixConsolaIaLimitPerMin(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.OBRIX_IA_LIMIT_PER_MIN);
+  if (!Number.isFinite(raw) || raw <= 0) return 8;
+  return Math.floor(raw);
+}
+
+export const obrixConsolaIaRateLimiter = createRateLimiter({
+  limit: resolveObrixConsolaIaLimitPerMin(),
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  prefix: "obrix:rl:consola-ia",
   onStoreError: "deny",
 });
 
@@ -285,3 +310,11 @@ export function resolveRegistroLimitPerMin(
   if (!Number.isFinite(raw) || raw <= 0) return REGISTRO_LIMIT_PER_MIN;
   return Math.floor(raw);
 }
+
+/** Pedidos de compra, por usuario: cada uno le llega a un local. */
+export const pedidoRateLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  prefix: "obrix:rl:pedido",
+  onStoreError: "allow",
+});

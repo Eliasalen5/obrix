@@ -126,35 +126,83 @@ export function subcategoriasDe(nombreCategoria: string): string[] {
   );
 }
 
-/** Link público a las ofertas de una categoría. */
+/**
+ * Adónde lleva cada entrada del menú en /ofertas. El menú usa nombres más amplios que el árbol del
+ * catálogo: donde hay una categoría equivalente va su dirección; donde no, una búsqueda.
+ */
+const DESTINOS: Record<string, string> = {
+  "Ferreterías": "/ferreteria",
+  "Tornillería y fijaciones": "/ferreteria/fijaciones",
+  "Herramientas manuales": "/ferreteria/herramientas-manuales",
+  "Cerraduras, candados y herrajes": "/ferreteria/cerrajeria-y-herrajes",
+  "Adhesivos, selladores y abrasivos": "/ferreteria/selladores-y-adhesivos",
+
+  "Corralones y materiales de construcción": "/corralon-y-materiales",
+  "Cementos, cales y adhesivos": "/corralon-y-materiales/aglomerantes",
+  "Arena, piedra y áridos": "/corralon-y-materiales/aridos",
+  "Ladrillos, bloques y ladrillones": "/corralon-y-materiales/mamposteria",
+  "Hierros, mallas y perfiles": "/corralon-y-materiales/hierro",
+
+  "Pinturerías": "/pintureria",
+  "Pinturas interiores y exteriores": "/pintureria/pinturas",
+  "Esmaltes y barnices": "/pintureria/pinturas/esmaltes",
+  "Impermeabilizantes y membranas líquidas": "/corralon-y-materiales/impermeabilizantes",
+  "Accesorios de pintura (rodillos, pinceles y bandejas)": "/pintureria/accesorios-de-pintura",
+
+  "Casas de electricidad": "/electricidad",
+  "Cables y conductores": "/electricidad/instalacion-electrica/cables",
+  "Interruptores, tomacorrientes y fichas": "/electricidad/instalacion-electrica/llaves-y-tomas",
+  "Tableros, térmicas y disyuntores": "/electricidad/proteccion",
+  "Iluminación y lámparas": "/electricidad/iluminacion",
+
+  "Sanitarios, plomería y gas": "/sanitarios-y-plomeria",
+  "Griferías y accesorios": "/sanitarios-y-plomeria/agua/griferias",
+  "Caños y conexiones": "/sanitarios-y-plomeria/agua",
+  "Sanitarios y loza": "/sanitarios-y-plomeria/artefactos",
+  "Válvulas, bombas y accesorios de agua": "/sanitarios-y-plomeria/agua/llaves-de-paso",
+
+  "Madereras y carpintería": "/maderera",
+  "Maderas y tirantes": "/maderera/maderas",
+  "Tableros MDF, melamina y aglomerados": "/maderera/placas/mdf",
+  "Terciados y fenólicos": "/maderera/placas/fenolicos",
+  "Molduras, machimbres y revestimientos": "?q=machimbre",
+
+  "Cerámicas, pisos y revestimientos": "/ceramicas-y-revestimientos",
+  "Cerámicos para pisos y paredes": "/ceramicas-y-revestimientos/revestimientos/ceramicos",
+  "Porcelanatos": "/ceramicas-y-revestimientos/revestimientos/porcelanatos",
+  "Revestimientos decorativos": "/ceramicas-y-revestimientos/revestimientos/revestimientos-de-pared",
+  "Pastinas, adhesivos y niveladores": "/ceramicas-y-revestimientos/colocacion",
+
+  "Techos y zinguería": "/corralon-y-materiales/techos-e-impermeabilizacion",
+  "Chapas y paneles para techos": "/corralon-y-materiales/techos-e-impermeabilizacion/chapas",
+  "Canaletas y desagües pluviales": "?q=canaleta",
+  "Cumbreras, babetas y zinguería": "?q=cumbrera",
+  "Aislantes térmicos e hidrófugos": "/corralon-y-materiales/techos-e-impermeabilizacion/aislantes",
+
+  "Aberturas y vidrierías": "?q=vidrio",
+  "Vidrios comunes y float": "?q=vidrio",
+  "Vidrios templados y laminados": "?q=vidrio+templado",
+  "Espejos": "?q=espejo",
+  "Accesorios y herrajes para vidrio": "?q=herraje+vidrio",
+
+  "Máquinas, herramientas y equipos": "/ferreteria/herramientas-electricas",
+  "Taladros y atornilladores": "/ferreteria/herramientas-electricas/taladros",
+  "Amoladoras y lijadoras": "/ferreteria/herramientas-electricas/amoladoras",
+  "Sierras y máquinas de corte": "/ferreteria/herramientas-electricas/sierras",
+  "Compresores y equipos eléctricos": "?q=compresor",
+};
+
+const linkMenu = (nombre: string): string => `/ofertas${DESTINOS[nombre] ?? `?q=${encodeURIComponent(nombre)}`}`;
+
+/** Link público a las ofertas de una categoría del menú. */
 export function linkCategoria(nombre: string): string {
-  return `/ofertas?categoria=${encodeURIComponent(nombre)}`;
+  return linkMenu(nombre);
 }
 
-/** Link público a las ofertas de una subcategoría dentro de su categoría. */
-export function linkSubcategoria(
-  categoria: string,
-  subcategoria: string,
-): string {
-  return `/ofertas?categoria=${encodeURIComponent(
-    categoria,
-  )}&subcategoria=${encodeURIComponent(subcategoria)}`;
+/** Link público a las ofertas de una subcategoría del menú. */
+export function linkSubcategoria(categoria: string, subcategoria: string): string {
+  return DESTINOS[subcategoria] ? linkMenu(subcategoria) : linkCategoria(categoria);
 }
-
-export const LOCALIDADES = [
-  "CABA",
-  "GBA Norte",
-  "GBA Sur",
-  "GBA Oeste",
-  "La Plata",
-  "Córdoba",
-  "Rosario",
-  "Mendoza",
-  "Mar del Plata",
-  "Salta",
-  "Tucumán",
-  "Otra zona",
-];
 
 export const PROVINCIAS = [
   "Buenos Aires",

@@ -1,239 +1,460 @@
 // Obrix — esquema de base de datos
-// PostgreSQL (Prisma Postgres) en todos los entornos. Sin enums de Prisma:
-// los "enums" se modelan como String + constantes/Zod en src/lib.
+// PostgreSQL (Prisma Postgres) en todos los entornos. Sin enums de Prisma en la
+// parte de la app (Usuario): los roles se modelan como String + constantes en src/lib.
+// Las tablas de Obrix (prefijo obrix_) sí usan enums de PostgreSQL, tal como vienen
+// de obrix-db.
+//
+// Lo que Prisma no sabe escribir en el esquema (CHECK de precios, cantidades, GTIN, etc.)
+// está agregado a mano al final de la migración 20261216000100_obrix.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [pg_trgm]
 }
 
 model Usuario {
-  id                         String                  @id @default(cuid())
-  email                      String                  @unique
-  passwordHash               String
-  nombre                     String
-  rol                        String                  @default("CLIENTE") // ADMIN | COMERCIO | CLIENTE
-  tokenVersion               Int                     @default(0) // revoca tokens/sesiones al incrementar
-  createdAt                  DateTime                @default(now())
-  comercio                   Comercio?
-  cotizaciones               Cotizacion[]
-  pedidos                    Pedido[]
-  solicitudesRevisadas       SolicitudProducto[]
-  solicitudesAltaRevisadas   SolicitudAltaComercio[]
-  solicitudesAltaSolicitante SolicitudAltaComercio?  @relation("SolicitudAltaSolicitante")
-  suscripcionesAsignadas     SuscripcionComercio[]
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  nombre       String
+  rol          String   @default("CLIENTE") // ADMIN | COMERCIO | CLIENTE
+  tokenVersion Int      @default(0) // revoca tokens/sesiones al incrementar
+  /// Local de Obrix al que pertenece un usuario COMERCIO (null para ADMIN y CLIENTE)
+  localId      Int?
+  telefono     String   @default("")
+  /// Zona del usuario (texto de ZONAS en src/lib/zonas.ts; "" si todavía no eligió). La Consola recomienda locales de esta zona.
+  zona         String   @default("")
+  createdAt    DateTime @default(now())
+
+  local     Local?     @relation(fields: [localId], references: [id], onDelete: SetNull)
+  proyectos Proyecto[]
+  pedidos   Pedido[]
+
+  @@index([localId])
 }
 
-model Categoria {
-  id            String         @id @default(cuid())
-  nombre        String         @unique
-  orden         Int            @default(0)
-  productos     Producto[]
-  subcategorias Subcategoria[]
+/// Chat del asistente que llegó a una recomendación: el historial "Mis proyectos" del cliente.
+model Proyecto {
+  id        String   @id @default(cuid())
+  usuarioId String   @map("usuario_id")
+  /// Identifica la conversación en el navegador: volver a guardarla actualiza el mismo proyecto
+  clave     String
+  titulo    String
+  total     Float
+  /// Nombres de los locales recomendados, para el listado
+  locales   String
+  turnos    Json
+  resultado Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  usuario Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  pedidos Pedido[]
+
+  @@unique([usuarioId, clave])
+  @@index([usuarioId, updatedAt])
+  @@map("proyectos")
 }
 
-// Segundo nivel del catálogo: agrupa productos dentro de una categoría.
-// Se siembra desde `src/lib/catalogo/categorias.ts` y se usa para filtrar ofertas.
-model Subcategoria {
-  id          String     @id @default(cuid())
+/// Pedido de compra de un cliente a un local, hecho desde una recomendación. Es una foto: los productos y los
+/// precios no cambian después; lo único editable es la nota del cliente.
+model Pedido {
+  /// También es el número que ven el cliente y el local ("Pedido n.º 12")
+  id         Int       @id @default(autoincrement())
+  clienteId  String    @map("cliente_id")
+  localId    Int       @map("local_id")
+  /// Recomendación de la que salió (null si el proyecto ya no existe)
+  proyectoId String?   @map("proyecto_id")
+  /// Qué se pidió (ofertas y cantidades): repetir el mismo pedido no lo duplica
+  huella     String
+  titulo     String
+  /// ItemPedido[] (src/lib/pedidos/pedible.ts)
+  items      Json
+  /// ARS con IVA incluido
+  total      Decimal   @db.Decimal(14, 2)
+  nota       String    @default("")
+  /// Última vez que el cliente guardó la nota
+  notaAt     DateTime? @map("nota_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  cliente  Usuario   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  local    Local     @relation(fields: [localId], references: [id], onDelete: Restrict)
+  proyecto Proyecto? @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+
+  @@unique([proyectoId, localId, huella])
+  @@index([clienteId, createdAt])
+  @@index([localId, createdAt])
+  @@map("pedidos")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Dimension {
+  conteo
+  masa
+  volumen
+  longitud
+  superficie
+
+  @@map("obrix_dimension")
+}
+
+enum TipoAtributo {
+  numero
+  texto
+  lista
+  booleano
+
+  @@map("obrix_tipo_atributo")
+}
+
+enum EstadoProducto {
+  provisorio
+  aprobado
+
+  @@map("obrix_estado_producto")
+}
+
+enum EstadoEmparejamiento {
+  pendiente
+  propuesto
+  revisado
+
+  @@map("obrix_estado_emparejamiento")
+}
+
+enum TipoSinonimo {
+  generico
+  marca_como_generico
+
+  @@map("obrix_tipo_sinonimo")
+}
+
+enum TipoSugerencia {
+  emparejamiento
+  producto_nuevo
+
+  @@map("obrix_tipo_sugerencia")
+}
+
+enum OrigenSugerencia {
+  gtin
+  texto
+  reglas
+  ia
+
+  @@map("obrix_origen_sugerencia")
+}
+
+enum EstadoSugerencia {
+  pendiente
+  aceptada
+  editada
+  rechazada
+  reemplazada
+
+  @@map("obrix_estado_sugerencia")
+}
+
+// ---------------------------------------------------------------------------
+// Unidades (códigos UN/CEFACT Rec. 20)
+// ---------------------------------------------------------------------------
+
+model Unidad {
+  /// C62, KGM, LTR...
+  codigo     String    @id
+  nombre     String
+  simbolo    String
+  dimension  Dimension
+  /// 1 de esta unidad = factorBase de la unidad base de su dimensión
+  factorBase Decimal   @map("factor_base") @db.Decimal(20, 10)
+  esBase     Boolean   @default(false) @map("es_base")
+
+  productos Producto[]
+  ofertas   Oferta[]
+
+  @@map("obrix_unidades")
+}
+
+// ---------------------------------------------------------------------------
+// Locales, marcas, categorías, atributos y tipos de la Consola
+// ---------------------------------------------------------------------------
+
+model Local {
+  id          Int      @id @default(autoincrement())
   nombre      String
-  orden       Int        @default(0)
-  categoriaId String
-  categoria   Categoria  @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
-  productos   Producto[]
+  direccion   String   @default("")
+  /// Zona del local (texto de ZONAS en src/lib/zonas.ts). La Consola lo recomienda a clientes de la misma zona.
+  zona        String   @default("")
+  telefono    String   @default("")
+  /// pendiente (recién registrado, espera al admin) | activo | suspendido. Solo un local activo carga productos.
+  estado      String   @default("pendiente")
+  cuit        String   @default("")
+  razonSocial String   @default("") @map("razon_social")
+  /// Último mapeo de columnas confirmado: { campo de Obrix: nombre de la columna del archivo }
+  mapeoExcel  Json?    @map("mapeo_excel")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@unique([categoriaId, nombre])
-  @@index([categoriaId])
+  ofertas          Oferta[]
+  importaciones    Importacion[]
+  productosCreados Producto[]    @relation("ProductoCreadoPorLocal")
+  /// Usuarios COMERCIO que gestionan este local
+  usuarios         Usuario[]
+  pedidos          Pedido[]
+
+  @@map("obrix_locales")
 }
+
+model Marca {
+  id     Int      @id @default(autoincrement())
+  nombre String   @unique
+  /// Otras formas de escribirla (fisher, black and decker...)
+  alias  String[] @default([])
+
+  productos Producto[]
+
+  @@map("obrix_marcas")
+}
+
+/// Árbol de 3 niveles: 1 rubro, 2 familia, 3 categoría.
+model Categoria {
+  id         Int     @id @default(autoincrement())
+  nombre     String
+  padreId    Int?    @map("padre_id")
+  nivel      Int     @db.SmallInt
+  etimCodigo String? @map("etim_codigo")
+  orden      Int     @default(0)
+
+  padre     Categoria?  @relation("ArbolCategorias", fields: [padreId], references: [id], onDelete: Restrict)
+  hijas     Categoria[] @relation("ArbolCategorias")
+  atributos Atributo[]
+  productos Producto[]
+  tipos     Tipo[]
+
+  @@unique([padreId, nombre])
+  @@map("obrix_categorias")
+}
+
+/// Se define en una familia o categoría y se hereda a las categorías hijas.
+model Atributo {
+  id               Int          @id @default(autoincrement())
+  categoriaId      Int          @map("categoria_id")
+  clave            String
+  nombre           String
+  tipo             TipoAtributo
+  /// Texto para mostrar: mm, W, m²/L...
+  unidad           String?
+  /// Valores permitidos si tipo = lista (vacío en los demás)
+  valores          String[]     @default([])
+  obligatorio      Boolean      @default(false)
+  filtrable        Boolean      @default(false)
+  /// Se usa para "Ver alternativas"
+  claveComparacion Boolean      @default(false) @map("clave_comparacion")
+  orden            Int          @default(0)
+
+  categoria Categoria @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+
+  @@unique([categoriaId, clave])
+  @@map("obrix_atributos")
+}
+
+/// Tipo genérico de la Consola (cemento portland, látex interior...). El id viene de la
+/// taxonomía del motor y nunca se renombra: si deja de usarse, se marca inactivo.
+model Tipo {
+  id             String  @id
+  nombre         String
+  rubro          String
+  familia        String
+  categoriaId    Int?    @map("categoria_id")
+  /// Símbolo del motor: u, kg, L, mL, m, m², m³
+  unidadBase     String  @map("unidad_base")
+  /// Lo que el tipo ya dice (hierro_8: { diametro_mm: 8 })
+  atributosFijos Json    @default("{}") @map("atributos_fijos")
+  activo         Boolean @default(true)
+
+  categoria Categoria? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  productos Producto[]
+
+  @@index([categoriaId])
+  @@map("obrix_tipos")
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo maestro
+// ---------------------------------------------------------------------------
 
 model Producto {
-  id               String               @id @default(cuid())
-  sku              String               @unique
-  nombre           String
-  unidad           String // "bolsa 50 kg", "unidad", "m", "litro", "m²", ...
-  descripcion      String               @default("")
-  // Texto normalizado (sin acentos, minúsculas) para búsquedas indexables.
-  busqueda         String               @default("")
-  // Identificación canónica para detección de duplicados (catálogo maestro)
-  codigoBarras     String?              @unique // identificador confiable cuando existe
-  fabricante       String               @default("")
-  codigoFabricante String?
-  marca            String               @default("") // marca canónica del producto maestro
-  atributos        Json? // medidas, peso, dimensiones, etc. (variables)
-  categoriaId      String
-  categoria        Categoria            @relation(fields: [categoriaId], references: [id])
-  subcategoriaId   String?
-  subcategoria     Subcategoria?        @relation(fields: [subcategoriaId], references: [id])
-  ofertas          Oferta[]
-  itemsPedido      ItemPedido[]
-  materiales       MaterialCotizacion[]
-  solicitudes      SolicitudProducto[]
-  createdAt        DateTime             @default(now())
+  id                 Int            @id @default(autoincrement())
+  nombre             String
+  marcaId            Int?           @map("marca_id")
+  categoriaId        Int            @map("categoria_id")
+  modelo             String?
+  /// EAN/UPC (8, 12, 13 o 14 dígitos)
+  gtin               String?        @unique
+  /// Tipo de la Consola. Sin tipo, el producto no le llega a la Consola.
+  tipoId             String?        @map("tipo_id")
+  /// { clave del atributo: valor }
+  atributos          Json           @default("{}")
+  contenido          Decimal        @db.Decimal(14, 4)
+  unidadCodigo       String         @map("unidad_codigo")
+  estado             EstadoProducto @default(provisorio)
+  /// Cómo lo escriben los locales (se aprende al revisar)
+  textosAlternativos String[]       @default([]) @map("textos_alternativos")
+  /// Nombre, marca, alias, modelo, ruta de categoría y textos alternativos normalizados
+  /// (normalizarTexto de la app). Lo completa la aplicación al guardar.
+  textoBusqueda      String         @default("") @map("texto_busqueda")
+  creadoPorLocalId   Int?           @map("creado_por_local_id")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  revisadoAt         DateTime?      @map("revisado_at") @db.Timestamptz(3)
+
+  marca          Marca?    @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+  categoria      Categoria @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  tipo           Tipo?     @relation(fields: [tipoId], references: [id], onDelete: SetNull)
+  unidad         Unidad    @relation(fields: [unidadCodigo], references: [codigo], onDelete: Restrict)
+  creadoPorLocal Local?    @relation("ProductoCreadoPorLocal", fields: [creadoPorLocalId], references: [id], onDelete: SetNull)
+  ofertas        Oferta[]
 
   @@index([categoriaId])
-  @@index([subcategoriaId])
-}
-
-// Propuesta de un comercio para incorporar un producto al catálogo maestro.
-// El producto propuesto NO se publica hasta que un ADMIN apruebe.
-model SolicitudProducto {
-  id             String    @id @default(cuid())
-  comercioId     String
-  comercio       Comercio  @relation(fields: [comercioId], references: [id])
-  estado         String    @default("PENDIENTE_REVISION") // PENDIENTE_REVISION | APROBADA | VINCULADA | RECHAZADA
-  datos          Json // propuesta canónica (nombre, categoría, marca, códigos, atributos, precio/stock iniciales)
-  clavePendiente String? // clave normalizada de la propuesta; se limpia al resolver
-  productoId     String? // producto maestro resultante (al aprobar o vincular)
-  producto       Producto? @relation(fields: [productoId], references: [id])
-  motivoRechazo  String    @default("")
-  revisadoById   String?
-  revisadoBy     Usuario?  @relation(fields: [revisadoById], references: [id])
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  // Anti doble envío: un solo envío pendiente idéntico por comercio.
-  // En Postgres los NULL no chocan, así que las solicitudes resueltas no bloquean.
-  @@unique([comercioId, clavePendiente])
+  @@index([marcaId])
+  @@index([tipoId])
   @@index([estado])
-  @@index([comercioId, estado])
+  @@index([textoBusqueda(ops: raw("gin_trgm_ops"))], type: Gin, map: "obrix_productos_texto_trgm")
+  @@index([atributos(ops: JsonbPathOps)], type: Gin, map: "obrix_productos_atributos_gin")
+  @@map("obrix_productos")
 }
 
-model Comercio {
-  id            String                 @id @default(cuid())
-  nombre        String
-  direccion     String
-  localidad     String                 @default("")
-  provincia     String                 @default("")
-  lat           Float
-  lng           Float
-  telefono      String                 @default("")
-  activo        Boolean                @default(true)
-  plan          String                 @default("INICIAL") // INICIAL | COMERCIO | PROFESIONAL
-  planVence     DateTime? // vencimiento del plan (facturación manual por ADMIN)
-  ownerId       String                 @unique
-  owner         Usuario                @relation(fields: [ownerId], references: [id])
-  ofertas       Oferta[]
-  pedidos       Pedido[]
-  solicitudes   SolicitudProducto[]
-  solicitudAlta SolicitudAltaComercio?
-  suscripciones SuscripcionComercio[]
-  createdAt     DateTime               @default(now())
-}
+// ---------------------------------------------------------------------------
+// Lo que publica cada local
+// ---------------------------------------------------------------------------
 
-// Historial de asignaciones de plan (facturación manual por ADMIN, sin pasarela).
-model SuscripcionComercio {
-  id            String    @id @default(cuid())
-  comercioId    String
-  comercio      Comercio  @relation(fields: [comercioId], references: [id])
-  plan          String // INICIAL | COMERCIO | PROFESIONAL
-  precioMensual Float     @default(0)
-  comisionPct   Float     @default(0)
-  estado        String    @default("ACTIVA") // ACTIVA | CANCELADA
-  inicio        DateTime  @default(now())
-  fin           DateTime?
-  motivo        String    @default("")
-  asignadoPorId String?
-  asignadoPor   Usuario?  @relation(fields: [asignadoPorId], references: [id])
-  createdAt     DateTime  @default(now())
+model Importacion {
+  id                  Int      @id @default(autoincrement())
+  localId             Int      @map("local_id")
+  archivoNombre       String   @map("archivo_nombre")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  filasTotales        Int      @default(0) @map("filas_totales")
+  filasValidas        Int      @default(0) @map("filas_validas")
+  filasAdvertencia    Int      @default(0) @map("filas_advertencia")
+  filasError          Int      @default(0) @map("filas_error")
+  ofertasNuevas       Int      @default(0) @map("ofertas_nuevas")
+  ofertasActualizadas Int      @default(0) @map("ofertas_actualizadas")
+  ofertasNoIncluidas  Int      @default(0) @map("ofertas_no_incluidas")
+  /// Mapeo de columnas usado en esta importación
+  mapeo               Json     @default("{}")
 
-  @@index([comercioId, estado])
+  local   Local             @relation(fields: [localId], references: [id], onDelete: Cascade)
+  filas   FilaImportacion[]
+  ofertas Oferta[]
+
+  @@index([localId, createdAt])
+  @@map("obrix_importaciones")
 }
 
 model Oferta {
-  id           String   @id @default(cuid())
-  comercioId   String
-  comercio     Comercio @relation(fields: [comercioId], references: [id])
-  productoId   String
-  producto     Producto @relation(fields: [productoId], references: [id])
-  precio       Float
-  stock        Int      @default(0) // -1 = sin control de stock
-  marca        String   @default("")
-  presentacion String   @default("")
-  activo       Boolean  @default(true)
-  updatedAt    DateTime @updatedAt
+  id                   Int                  @id @default(autoincrement())
+  localId              Int                  @map("local_id")
+  /// Producto del catálogo maestro. null mientras espera revisión.
+  productoId           Int?                 @map("producto_id")
+  codigoLocal          String               @map("codigo_local")
+  nombreOriginal       String               @map("nombre_original")
+  marcaTexto           String?              @map("marca_texto")
+  gtin                 String?
+  presentacion         String?
+  descripcion          String?
+  categoriaTexto       String?              @map("categoria_texto")
+  /// ARS con IVA incluido
+  precio               Decimal              @db.Decimal(14, 2)
+  precioAnterior       Decimal?             @map("precio_anterior") @db.Decimal(14, 2)
+  cantidad             Decimal              @db.Decimal(14, 4)
+  unidadCodigo         String               @map("unidad_codigo")
+  /// precio / (cantidad × factorBase de la unidad). Lo calcula la aplicación al guardar.
+  precioUnidadBase     Decimal              @map("precio_unidad_base") @db.Decimal(18, 6)
+  /// true: hay; false: no hay; null: el local no lo dijo (la Consola lo acepta con aviso)
+  stock                Boolean?
+  /// Textos de avisos que alguien revisó y dio por buenos (si el dato cambia, el aviso vuelve)
+  avisosAceptados      String[]             @default([]) @map("avisos_aceptados")
+  estadoEmparejamiento EstadoEmparejamiento @default(pendiente) @map("estado_emparejamiento")
+  enUltimaLista        Boolean              @default(true) @map("en_ultima_lista")
+  importacionId        Int?                 @map("importacion_id")
+  actualizadoAt        DateTime             @default(now()) @map("actualizado_at") @db.Timestamptz(3)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@unique([comercioId, productoId])
+  local       Local             @relation(fields: [localId], references: [id], onDelete: Cascade)
+  producto    Producto?         @relation(fields: [productoId], references: [id], onDelete: SetNull)
+  unidad      Unidad            @relation(fields: [unidadCodigo], references: [codigo], onDelete: Restrict)
+  importacion Importacion?      @relation(fields: [importacionId], references: [id], onDelete: SetNull)
+  filas       FilaImportacion[]
+  sugerencias Sugerencia[]
+
+  @@unique([localId, codigoLocal])
+  @@index([productoId, enUltimaLista])
+  @@index([gtin])
+  @@index([importacionId])
+  @@index([estadoEmparejamiento])
+  @@map("obrix_ofertas")
 }
 
-model Cotizacion {
-  id            String               @id @default(cuid())
-  prompt        String // lo que pidió el usuario
-  estado        String               @default("BORRADOR") // BORRADOR | ENVIADA | COMPARADA
-  clienteId     String?
-  cliente       Usuario?             @relation(fields: [clienteId], references: [id])
-  materiales    MaterialCotizacion[]
-  pedidos       Pedido[]
-  resultadoJson String? // snapshot de la comparación al momento de cotizar (inmutable)
-  createdAt     DateTime             @default(now())
+model FilaImportacion {
+  id            Int  @id @default(autoincrement())
+  importacionId Int  @map("importacion_id")
+  numeroFila    Int  @map("numero_fila")
+  /// La fila tal como vino: { columna del archivo: texto }
+  datos         Json
+  /// [{ columna, mensaje }]
+  errores       Json @default("[]")
+  /// [{ columna, mensaje }]
+  advertencias  Json @default("[]")
+  ofertaId      Int? @map("oferta_id")
+
+  importacion Importacion @relation(fields: [importacionId], references: [id], onDelete: Cascade)
+  oferta      Oferta?     @relation(fields: [ofertaId], references: [id], onDelete: SetNull)
+
+  @@index([importacionId, numeroFila])
+  @@index([ofertaId])
+  @@map("obrix_filas_importacion")
 }
 
-model MaterialCotizacion {
-  id           String     @id @default(cuid())
-  cotizacionId String
-  cotizacion   Cotizacion @relation(fields: [cotizacionId], references: [id])
-  productoId   String?
-  producto     Producto?  @relation(fields: [productoId], references: [id])
-  nombre       String // snapshot del material pedido por la IA
-  cantidad     Float
-  unidad       String
+// ---------------------------------------------------------------------------
+// Búsqueda y revisión
+// ---------------------------------------------------------------------------
+
+model Sinonimo {
+  id        Int          @id @default(autoincrement())
+  termino   String       @unique
+  equivaleA String       @map("equivale_a")
+  tipo      TipoSinonimo @default(generico)
+
+  @@map("obrix_sinonimos")
 }
 
-model Pedido {
-  id           String       @id @default(cuid())
-  clienteId    String
-  cliente      Usuario      @relation(fields: [clienteId], references: [id])
-  comercioId   String
-  comercio     Comercio     @relation(fields: [comercioId], references: [id])
-  cotizacionId String?
-  cotizacion   Cotizacion?  @relation(fields: [cotizacionId], references: [id])
-  estado       String       @default("PENDIENTE") // PENDIENTE | CONFIRMADO | PREPARADO | ENTREGADO | CANCELADO
-  total        Float        @default(0)
-  comisionPct  Float        @default(0) // snapshot del % de comisión del plan al crear
-  comisionMonto Float       @default(0) // snapshot del monto de comisión al crear
-  createdAt    DateTime     @default(now())
-  items        ItemPedido[]
-}
+/// Cola de revisión: nada cambia solo, una persona acepta, corrige o rechaza.
+model Sugerencia {
+  id          Int              @id @default(autoincrement())
+  ofertaId    Int              @map("oferta_id")
+  tipo        TipoSugerencia
+  origen      OrigenSugerencia
+  /// { productoId, candidatos[{ productoId, similitud }], categoriaId, marcaId, atributos{},
+  ///   nombre, tipoId, tipoConfianza, cantidad, unidadCodigo }
+  propuesta   Json
+  /// 0 a 1
+  confianza   Float
+  motivo      String           @default("")
+  estado      EstadoSugerencia @default(pendiente)
+  revisadoPor String?          @map("revisado_por")
+  revisadoAt  DateTime?        @map("revisado_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-model ItemPedido {
-  id             String   @id @default(cuid())
-  pedidoId       String
-  pedido         Pedido   @relation(fields: [pedidoId], references: [id])
-  productoId     String
-  producto       Producto @relation(fields: [productoId], references: [id])
-  cantidad       Float
-  precioUnitario Float // precio al momento de comprar
-}
+  oferta Oferta @relation(fields: [ofertaId], references: [id], onDelete: Cascade)
 
-model SolicitudAltaComercio {
-  id                String    @id @default(cuid())
-  solicitanteId     String    @unique
-  solicitante       Usuario   @relation("SolicitudAltaSolicitante", fields: [solicitanteId], references: [id])
-  estado            String    @default("PENDIENTE") // PENDIENTE | APROBADA | RECHAZADA
-  nombreFantasia    String
-  razonSocial       String    @default("")
-  cuit              String    @default("")
-  direccion         String
-  provincia         String    @default("")
-  localidad         String    @default("")
-  lat               Float
-  lng               Float
-  telefonoComercial String    @default("")
-  telefonoTitular   String    @default("")
-  rubro             String    @default("")
-  categorias        Json      @default("[]")
-  datosExtras       Json      @default("{}")
-  motivoRechazo     String    @default("")
-  revisadoById      String?
-  revisadoBy        Usuario?  @relation(fields: [revisadoById], references: [id])
-  comercioId        String?   @unique
-  comercio          Comercio? @relation(fields: [comercioId], references: [id])
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  @@index([estado])
-  @@index([createdAt])
+  @@index([estado, ofertaId])
+  @@index([ofertaId])
+  @@map("obrix_sugerencias")
 }

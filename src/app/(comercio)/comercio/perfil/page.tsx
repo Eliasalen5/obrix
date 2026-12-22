@@ -1,15 +1,9 @@
-import { PageHeader } from "@/components/ui";
-import PerfilComercio from "./PerfilComercio";
+import type { Metadata } from "next";
+import PaginaPerfil from "@/components/cuenta/PaginaPerfil";
 
-export default function PerfilComercioPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Cuenta"
-        title="Perfil comercial"
-        description="Actualizá los datos y la ubicación de tu comercio."
-      />
-      <PerfilComercio />
-    </div>
-  );
+export const metadata: Metadata = { title: "Mi perfil | Obrix" };
+export const dynamic = "force-dynamic";
+
+export default function Page() {
+  return <PaginaPerfil />;
 }

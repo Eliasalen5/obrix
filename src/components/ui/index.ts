@@ -18,3 +18,4 @@ export { Drawer, type DrawerProps } from "./Drawer";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { Pagination, type PaginationProps } from "./Pagination";
 export { KpiCard, type KpiCardProps } from "./KpiCard";
+export { EnlaceInactivo } from "./EnlaceInactivo";

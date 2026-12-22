@@ -1,0 +1,48 @@
+/* Pantallas de Obrix (Ant Design). Siempre en claro, aunque el sistema esté en modo oscuro. */
+.obx-pagina {
+  background: #f4f4f4;
+  color: #171717;
+  color-scheme: light;
+  min-height: 60vh;
+}
+
+.obx-contenido {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .obx-contenido {
+    padding: 12px;
+  }
+}
+
+.obx-panel {
+  background: #ffffff;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  padding: 16px 20px;
+}
+
+.obx-filtros .ant-card-body {
+  padding: 12px 16px;
+}
+
+.obx-filtro-titulo {
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+
+.obx-sec {
+  color: rgba(23, 23, 23, 0.6);
+  font-size: 13px;
+}
+
+.obx-mejor td {
+  background: #f6ffed !important;
+}
+
+.obx-distinta {
+  background: #fffbe6;
+}

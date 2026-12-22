@@ -26,7 +26,7 @@ export default function PrivacidadPage() {
             <h3 className="font-medium mt-4">Datos de identificación</h3>
             <p>Nombre, email, teléfono, dirección, rol (cliente/comercio/admin).</p>
             <h3 className="font-medium mt-4">Datos de uso</h3>
-            <p>Proyectos creados, búsquedas, pedidos, interacciones con la plataforma.</p>
+            <p>Proyectos creados, búsquedas, consultas al asistente, interacciones con la plataforma.</p>
             <h3 className="font-medium mt-4">Datos técnicos</h3>
             <p>IP, tipo de dispositivo, navegador, logs de acceso.</p>
           </section>
@@ -34,7 +34,7 @@ export default function PrivacidadPage() {
           <section>
             <h2 className="text-xl font-semibold">3. Finalidad y base legal</h2>
             <ul className="list-disc pl-6 space-y-2">
-              <li><strong>Prestación del servicio:</strong> gestionar cuenta, proyectos, pedidos, pagos (ejecución contractual).</li>
+              <li><strong>Prestación del servicio:</strong> gestionar cuenta y proyectos (ejecución contractual).</li>
               <li><strong>Comunicaciones:</strong> notificaciones de estado, soporte (interés legítimo / consentimiento).</li>
               <li><strong>Mejora y seguridad:</strong> analítica, prevención de fraude (interés legítimo).</li>
               <li><strong>Marketing:</strong> novedades, ofertas (consentimiento, podés darte de baja).</li>
@@ -44,8 +44,8 @@ export default function PrivacidadPage() {
           <section>
             <h2 className="text-xl font-semibold">4. Compartir datos</h2>
             <ul className="list-disc pl-6 space-y-2">
-              <li>Con comercios: datos necesarios para procesar tu pedido (nombre, contacto, dirección de entrega).</li>
-              <li>Proveedores de servicio: hosting, email, analytics, pagos (bajo contratos de procesamiento).</li>
+              <li>Con comercios: solo los datos que decidas compartir para coordinar una compra.</li>
+              <li>Proveedores de servicio: hosting, email, analytics e inteligencia artificial (los textos que escribís en el asistente se envían a un proveedor de IA para generar la respuesta), bajo contratos de procesamiento.</li>
               <li>Autoridades: si la ley lo requiere.</li>
             </ul>
           </section>

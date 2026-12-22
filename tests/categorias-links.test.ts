@@ -5,21 +5,33 @@ import {
   linkSubcategoria,
   subcategoriasDe,
 } from "@/lib/catalogo/categorias";
+import { crearIndice, leerUrl } from "@/lib/ofertas/url";
+import { leerQueryOfertas } from "@/lib/validators/ofertas";
+import semilla from "../prisma/semilla.json";
 
 describe("links de categorías", () => {
-  it("linkCategoria codifica el nombre para la página de ofertas", () => {
-    expect(linkCategoria("Pinturerías")).toBe(
-      "/ofertas?categoria=Pinturer%C3%ADas",
-    );
-    expect(linkCategoria("Aberturas y vidrierías")).toBe(
-      "/ofertas?categoria=Aberturas%20y%20vidrier%C3%ADas",
-    );
+  it("una entrada del menú lleva a su categoría del catálogo, o a una búsqueda si no tiene", () => {
+    expect(linkCategoria("Pinturerías")).toBe("/ofertas/pintureria");
+    expect(linkCategoria("Aberturas y vidrierías")).toBe("/ofertas?q=vidrio");
+    expect(linkSubcategoria("Pinturerías", "Esmaltes y barnices")).toBe("/ofertas/pintureria/pinturas/esmaltes");
+    expect(linkSubcategoria("Aberturas y vidrierías", "Espejos")).toBe("/ofertas?q=espejo");
   });
 
-  it("linkSubcategoria agrega la subcategoría a la query", () => {
-    expect(linkSubcategoria("Aberturas y vidrierías", "Espejos")).toBe(
-      "/ofertas?categoria=Aberturas%20y%20vidrier%C3%ADas&subcategoria=Espejos",
-    );
+  it("un nombre desconocido cae en una búsqueda o en su categoría", () => {
+    expect(linkCategoria("Jardín & riego")).toBe("/ofertas?q=Jard%C3%ADn%20%26%20riego");
+    expect(linkSubcategoria("Pinturerías", "No existe")).toBe("/ofertas/pintureria");
+  });
+
+  it("todas las entradas del menú tienen un destino que existe en el catálogo", () => {
+    const indice = crearIndice({ categorias: semilla.categorias, locales: [], marcas: [] });
+    const links = CATEGORIAS.flatMap((c) => [linkCategoria(c.nombre), ...c.subcategorias.map((s) => linkSubcategoria(c.nombre, s))]);
+    for (const link of links) {
+      const url = new URL(link, "http://x");
+      const { completa } = leerUrl(url.pathname.split("/").slice(2), leerQueryOfertas({}), indice);
+      expect(completa, link).toBe(true);
+    }
+    const nombres = CATEGORIAS.flatMap((c) => [c.nombre, ...c.subcategorias]);
+    expect(new Set(nombres).size).toBe(nombres.length);
   });
 
   it("la taxonomía usa el nombre nuevo y ya no expone Vidrierías", () => {

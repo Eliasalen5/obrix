@@ -52,5 +52,4 @@ next-env.d.ts
 /prisma/*.db
 
 # catálogo (datos intermedios/fuente)
-/data/catalogo/catalogo-extraido.json
 /data/catalogo/*.xlsx

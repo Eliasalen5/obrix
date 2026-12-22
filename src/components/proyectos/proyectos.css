@@ -1,0 +1,45 @@
+/* Vista de proyectos: panel con el historial + chat a pantalla completa. Siempre en claro, como la Consola.
+   Alto: la ventana menos la barra de arriba (65px) y, en celular, la de abajo (56px). */
+.proy { display: flex; height: calc(100dvh - 65px); min-height: 420px; background: #fff; color: #171717; color-scheme: light; overflow: hidden; }
+@media (max-width: 1023px) { .proy { height: calc(100dvh - 65px - 56px - env(safe-area-inset-bottom)); } }
+
+.proy-panel { display: none; width: 280px; flex: none; flex-direction: column; background: #f7f7f7; border-right: 1px solid #e5e5e5; }
+.proy-panel-titulo { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px 20px; font-weight: 600; }
+.proy-principal { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.proy-contenido { flex: 1; min-height: 0; overflow-y: auto; }
+.proy-barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-bottom: 1px solid #ececec; }
+.proy-solo-escritorio { display: none !important; }
+@media (min-width: 1024px) {
+  .proy[data-abierto="true"] .proy-panel { display: flex; }
+  .proy[data-abierto="true"] .proy-barra { display: none; }
+  .proy-barra { justify-content: flex-start; border-bottom: 0; }
+  .proy-solo-escritorio { display: inline-flex !important; }
+  .proy-solo-celular { display: none !important; }
+}
+
+.proy-icono, .proy-boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: 10px; cursor: pointer; color: #404040; }
+.proy-icono { width: 40px; font-size: 16px; }
+.proy-boton { padding: 0 12px; font-size: 14px; font-weight: 600; }
+.proy-icono:hover, .proy-boton:hover { background: #ececec; color: #171717; }
+
+.proy-cajon { display: flex; flex-direction: column; height: 100%; color: #171717; }
+.proy-acciones { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; }
+.proy-nuevo { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid #d4d4d4; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: border-color .15s; }
+.proy-nuevo .anticon { color: #ff6600; }
+.proy-nuevo:hover { border-color: #ff6600; }
+.proy-acciones input { min-height: 40px; padding: 0 14px; border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; font-size: 14px; }
+
+.proy-lista { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 16px; }
+.proy-lista h2 { margin: 14px 8px 4px; font-size: 12px; font-weight: 600; color: #6b6b6b; }
+.proy-lista p { margin: 16px 8px; font-size: 14px; line-height: 1.5; color: #6b6b6b; }
+.proy-fila { display: flex; align-items: center; border-radius: 10px; }
+.proy-fila .proy-item { flex: 1; min-width: 0; }
+.proy-fila .proy-icono { flex: none; font-size: 15px; color: #6b6b6b; }
+.proy-fila .proy-icono:hover { color: #b91c1c; }
+.proy-item { display: block; padding: 8px; border-radius: 10px; color: #171717; }
+.proy-item:hover { background: #ececec; }
+.proy-item[aria-current="page"] { background: #e4e4e4; }
+.proy-item span, .proy-item small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.proy-item span { font-size: 14px; line-height: 20px; }
+.proy-item[aria-current="page"] span { font-weight: 600; }
+.proy-item small { font-size: 12px; line-height: 17px; color: #6b6b6b; }

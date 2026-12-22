@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "./options";
 import { ROLES, type Role } from "./constants";
 
-const DESTINO_POR_DEFECTO = "/cliente";
+const DESTINO_POR_DEFECTO = "/cliente/proyecto";
 
 function destinoIngreso(pathname: string | null): string {
   if (!pathname) return DESTINO_POR_DEFECTO;

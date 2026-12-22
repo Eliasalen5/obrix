@@ -1,3 +1,14 @@
+> **Estado de la integración (leer primero).** Este documento describe la visión completa del producto. En la
+> integración actual de Obrix solo están activos: carga de productos por local (manual y Excel), catálogo y
+> revisión, buscador y comparador, y la Consola (chat con IA que recomienda dónde comprar). Pedidos, planes,
+> comisiones, la app mobile y la búsqueda por foto se retiraron y están en `docs/V3-PROXIMAS-TAREAS.md`.
+> La IA de la Consola usa Google AI Studio u OpenRouter (ver `README.md`). Donde este texto hable de esas
+> funciones, manda el documento de próximas tareas.
+> **Zonas, no distancias (18/12/2026):** no hay coordenadas, mapa ni cercanía. El cliente tiene una zona en su
+> perfil y cada local la suya (lista fija `ZONAS` en `src/lib/zonas.ts`); la Consola solo recomienda locales de
+> la zona del cliente. Antes de recomendar pide registrarse (sin sesión) o confirmar con la zona (con sesión).
+> Donde este texto hable de distancia, cercanía o geolocalización, manda esta nota.
+
 # PROMPT MAESTRO — Proyecto Obrix
 
 ## Qué es Obrix

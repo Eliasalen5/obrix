@@ -1,65 +1,28 @@
+import { pesos } from "@/lib/proyectos/formato";
 import { request } from "./httpClient";
-import type { EstadoPedido } from "@/lib/validators/pedido";
-
-export type { ApiResult, ApiErrorDetail } from "./httpClient";
-export type { EstadoPedido } from "@/lib/validators/pedido";
-
-export type PedidoItem = {
-  id: string;
-  productoId: string;
-  cantidad: number;
-  precioUnitario: number;
-  producto: {
-    id: string;
-    sku: string;
-    nombre: string;
-    unidad: string;
-  };
-};
-
-export type Pedido = {
-  id: string;
-  clienteId: string;
-  comercioId: string;
-  cotizacionId: string | null;
-  estado: EstadoPedido;
-  total: number;
-  createdAt: string;
-  comercio: {
-    id: string;
-    nombre: string;
-    direccion: string;
-    telefono: string;
-  };
-  items: PedidoItem[];
-};
-
-export type CrearPedidoInput = {
-  cotizacionId: string;
-  comercioId: string;
-};
 
 const BASE = "/api/v1/pedidos";
-const BASE_COMERCIO = "/api/v1/comercio/pedidos";
+
+/** Un pedido se abre; varios (uno por local) se ven en la lista. */
+export const rutaPedidos = (ids: number[]) => (ids.length === 1 ? `/cliente/pedidos/${ids[0]}` : "/cliente/pedidos");
+
+/** Texto del botón. `totalNuevo`: los precios cambiaron y se pide con los de hoy. */
+export function textoPedir(locales: number, totalNuevo?: number | null): string {
+  if (totalNuevo != null) return `Realizar pedido por ${pesos(totalNuevo)}`;
+  return locales > 1 ? `Realizar pedido a los ${locales} locales` : "Realizar pedido al local";
+}
+
+export type ResultadoPedir =
+  | { ok: true; ids: number[] }
+  /** `total`: el de hoy, si lo que cambió fueron los precios. */
+  | { ok: false; status: number; error: string; total: number | null };
 
 export const pedidoApi = {
-  listar: () => request<Pedido[]>(BASE),
-  crear: (data: CrearPedidoInput) =>
-    request<Pedido>(BASE, { method: "POST", body: JSON.stringify(data) }),
-  obtener: (id: string) => request<Pedido>(`${BASE}/${id}`),
-  cancelar: (id: string) =>
-    request<Pedido>(`${BASE}/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ estado: "CANCELADO" }),
-    }),
-};
-
-export const comercioPedidoApi = {
-  listar: () => request<Pedido[]>(BASE_COMERCIO),
-  obtener: (id: string) => request<Pedido>(`${BASE_COMERCIO}/${id}`),
-  cambiarEstado: (id: string, estado: EstadoPedido) =>
-    request<Pedido>(`${BASE_COMERCIO}/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ estado }),
-    }),
+  async crear(clave: string, total: number): Promise<ResultadoPedir> {
+    const r = await request<{ ids: number[] }>(BASE, { method: "POST", body: JSON.stringify({ clave, total }) });
+    if (r.ok) return { ok: true, ids: r.data.ids };
+    const nuevo = r.status === 409 ? r.details?.find((d) => d.path === "total") : undefined;
+    return { ok: false, status: r.status, error: r.error, total: nuevo ? Number(nuevo.message) : null };
+  },
+  guardarNota: (id: number, nota: string) => request<{ nota: string }>(`${BASE}/${id}/nota`, { method: "PUT", body: JSON.stringify({ nota }) }),
 };

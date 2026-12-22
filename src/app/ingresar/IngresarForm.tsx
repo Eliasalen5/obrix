@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 import { ROLES, type Role } from "@/lib/auth/constants";
+import { hayChatParaContinuar, VOLVER_A_CONSOLA } from "@/lib/obrix/cliente/chatGuardado";
 import {
   agregarCallbackUrl,
   esDestinoPermitidoPorRol,
@@ -12,7 +14,7 @@ import {
 } from "@/lib/auth/callback";
 
 const PANEL_POR_ROL: Record<Role, string> = {
-  [ROLES.CLIENTE]: "/cliente",
+  [ROLES.CLIENTE]: "/cliente/proyecto",
   [ROLES.COMERCIO]: "/comercio",
   [ROLES.ADMIN]: "/dashboard",
 };
@@ -57,7 +59,9 @@ export default function IngresarForm() {
     const callbackValido = Boolean(
       role && esDestinoPermitidoPorRol(role, callbackUrl),
     );
-    const destino = callbackValido ? callbackUrl : (panel ?? "/");
+    // Sin un destino pedido, quien empezó un chat sin cuenta vuelve a ese chat
+    const vuelveAlChat = !callbackValido && role === ROLES.CLIENTE && hayChatParaContinuar();
+    const destino = callbackValido ? callbackUrl : vuelveAlChat ? VOLVER_A_CONSOLA : (panel ?? "/");
     router.push(destino);
     router.refresh();
   }
@@ -66,7 +70,7 @@ export default function IngresarForm() {
     <main className="mx-auto w-full max-w-md flex-1 px-4 py-12">
       <h1 className="text-2xl font-semibold">Ingresar a Obrix</h1>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Entrá con tu cuenta para cotizar y gestionar pedidos.
+        Entrá con tu cuenta para cotizar y comparar.
       </p>
 
       {avisoContinuidad && (
@@ -129,17 +133,17 @@ export default function IngresarForm() {
       <div className="mt-6 flex flex-col gap-2 text-center text-sm text-zinc-600 dark:text-zinc-400">
         <p>
           ¿No tenés cuenta?{" "}
-          <a
+          <Link
             className="text-blue-600 hover:underline"
             href={agregarCallbackUrl("/registro/cliente", callbackCliente)}
           >
             Crear cuenta cliente
-          </a>
+          </Link>
         </p>
         <p>
           ¿Sos comercio?{" "}
           <a className="text-blue-600 hover:underline" href="/registro/comercio">
-            Solicitar alta
+            Registrá tu comercio
           </a>
         </p>
       </div>

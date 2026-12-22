@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ocultarChromePublico } from "@/lib/ui/chrome";
+import { ocultarChromePublico, ocultarPiePublico } from "@/lib/ui/chrome";
 
 describe("chrome — visibilidad del chrome público", () => {
   it("no oculta el chrome fuera del panel de comercio", () => {
@@ -16,6 +16,16 @@ describe("chrome — visibilidad del chrome público", () => {
     expect(ocultarChromePublico("/comercio/ofertas")).toBe(true);
     expect(ocultarChromePublico("/comercio/pedidos")).toBe(true);
     expect(ocultarChromePublico("/comercio/perfil")).toBe(true);
+  });
+
+  it("la página de proyectos del cliente va sin pie, pero con barra", () => {
+    for (const ruta of ["/cliente/proyecto", "/cliente/proyecto/abc"]) {
+      expect(ocultarPiePublico(ruta)).toBe(true);
+      expect(ocultarChromePublico(ruta)).toBe(false);
+    }
+    expect(ocultarPiePublico("/cliente")).toBe(false);
+    expect(ocultarPiePublico("/")).toBe(false);
+    expect(ocultarPiePublico("/comercio/ofertas")).toBe(true);
   });
 
   it("mantiene el chrome en la solicitud de alta de comercio", () => {

@@ -8,14 +8,13 @@ const currentYear = 2026;
 
 const NAV_LINKS = [
   { label: "Inicio", href: "/" },
-  { label: "Categorías", href: "/ofertas" },
-  { label: "Comercios", href: "/comercios" },
+  { label: "Categorías", href: "/#categorias" },
+  { label: "Comercios y ofertas", href: "/ofertas" },
   { label: "Cómo funciona", href: "/ayuda#guia" },
 ];
 
 const COMERCIO_LINKS = [
   { label: "Publicar mi comercio", href: "/registro/comercio" },
-  { label: "Planes", href: "/registro/comercio#planes" },
 ];
 
 const AYUDA_LINKS = [
@@ -147,7 +146,7 @@ export default function Footer() {
               <ul className="space-y-2">
                 {COMERCIO_LINKS.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-neutral-300 hover:text-obrix-orange transition-colors">
+                    <Link href={link.href} className="text-sm text-neutral-300 transition-colors hover:text-obrix-orange">
                       {link.label}
                     </Link>
                   </li>
