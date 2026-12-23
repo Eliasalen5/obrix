@@ -3139,7 +3139,7 @@ Respondé SOLO JSON:
  *
  * Turnos: [rol, texto], rol = "hola" (saludo, no va al prompt) | "cli" | "ia" | "nota" (sistema → IA, no la ve el cliente).
  *
- * Exporta: Obrix.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, pendientes, salida,
+ * Exporta: Obrix.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, pedirLista, pendientes, salida,
  *   prompt, notaFaltan, promptEstimar, leerEstimacion }
  */
 (function (O) {
@@ -3166,7 +3166,7 @@ Respondé SOLO JSON:
   function limpiar(r) {
     const x = r && typeof r === "object" ? r : {};
     const elementos = (Array.isArray(x.elementos) ? x.elementos : []).filter((e) => e && e.nombre).map((e) => ({
-      nombre: String(e.nombre), clase: CLASES.includes(e.clase) ? e.clase : "material",
+      ...(e.id ? { id: String(e.id) } : {}), nombre: String(e.nombre), clase: CLASES.includes(e.clase) ? e.clase : "material",
       estado: ESTADOS.includes(e.estado) ? e.estado : "propuesto", motivo: String(e.motivo || ""),
       nota: String(e.nota || ""), cantidad: limpiarCantidad(e.cantidad)
     }));
@@ -3178,6 +3178,47 @@ Respondé SOLO JSON:
       datos: x.datos && typeof x.datos === "object" && !Array.isArray(x.datos) ? x.datos : {},
       dudas: strs(x.dudas, 5), avisos: strs(x.avisos, 4), cerrado: x.cerrado === true
     };
+  }
+  /* ---------- La lista no se pierde: lo que la IA omite sigue como estaba ---------- */
+  const palabras = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/)
+    .filter((w) => w && !["de", "del", "para", "el", "la", "los", "las", "con", "y"].includes(w)).map((w) => (w.length > 3 ? w.replace(/(es|s|e)$/, "") : w));
+  /**
+   * Une la respuesta de la IA con el estado anterior. Un elemento es el mismo si coincide el nombre, o el id y
+   * alguna palabra (cambio de nombre: "Rodillo" → "Rodillo de lana"; si no comparten nada, la IA reusó el id).
+   * Devuelve { respuesta, omitidos: ids de lo que la IA no mandó y se conservó, sinLista: no mandó la lista }.
+   */
+  function unir(r, anterior) {
+    const x = r && typeof r === "object" ? r : {}, ant = anterior || vacio();
+    const previos = (Array.isArray(ant.elementos) ? ant.elementos : []).map((e) => ({ ...e }));
+    const llegan = (Array.isArray(x.elementos) ? x.elementos : []).filter((e) => e && e.nombre);
+    let ult = previos.reduce((m, e) => Math.max(m, Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0)), 0);
+    for (const e of previos) if (!e.id) e.id = `e${++ult}`;
+    const clave = (e) => palabras(e.nombre).join(" "), par = new Map(), usados = new Set();
+    const emparejar = (igual) => llegan.forEach((e) => {
+      if (par.has(e)) return;
+      const p = previos.find((q) => !usados.has(q) && igual(q, e));
+      if (p) { par.set(e, p); usados.add(p); }
+    });
+    emparejar((q, e) => clave(q) === clave(e));
+    emparejar((q, e) => q.id === e.id && palabras(q.nombre).some((w) => palabras(e.nombre).includes(w)));
+    const deQuien = new Map([...par].map(([e, p]) => [p, e]));
+    const conValor = (e) => Object.fromEntries(Object.entries(e).filter(([, v]) => v != null));
+    const elementos = previos.map((p) => (deQuien.has(p) ? { ...p, ...conValor(deQuien.get(p)), id: p.id } : p))
+      .concat(llegan.filter((e) => !par.has(e)).map((e) => ({ ...e, id: `e${++ult}` })));
+    const conDatos = x.datos && typeof x.datos === "object" && Object.keys(x.datos).length;
+    return {
+      respuesta: { ...x, elementos, trabajo: x.trabajo || ant.trabajo, datos: conDatos ? x.datos : ant.datos, intencion: INTENCIONES.includes(x.intencion) ? x.intencion : ant.intencion },
+      omitidos: previos.filter((p) => !usados.has(p)).map((p) => p.id),
+      sinLista: !Array.isArray(x.elementos) || (!llegan.length && (previos.length > 0 || x.cerrado === true))
+    };
+  }
+  /** Agregado al prompt para volver a pedir la lista cuando la IA no la mandó, o la cerró incompleta. */
+  function pedirLista(raw, faltan) {
+    return `
+
+CORRECCIÓN: tu respuesta anterior a esta misma conversación no sirve porque ${faltan.length ? `en "elementos" faltan: ${faltan.join(", ")}` : `no trae la lista en "elementos"`}.
+Tu respuesta anterior: ${JSON.stringify(raw)}
+Respondé de nuevo el objeto JSON completo, con TODOS los elementos y su estado según lo que dijo el cliente. Si uno ya no va o está repetido, dejalo como "descartado" con el motivo.`;
   }
   /* Lo que falta para que la lista pase a la etapa 2. Lo decide el código, no la IA. */
   function pendientes(e) {
@@ -3225,7 +3266,7 @@ REGLAS
 9. Avisos: los de seguridad de gas, electricidad y estructura los agrega el sistema según los elementos; NO los repitas en "avisos" ni los pongas en cada mensaje. Agregá un aviso solo si surge un riesgo concreto de la conversación (olor a gas, chispas o cables quemados, humedad en el tablero, una pared con fisuras grandes, trabajo en altura). En gas podés armar la lista de piezas, pero decí una sola vez, en el mensaje, que la conexión la hace un gasista matriculado.
 10. "dudas": lo que todavía no sabés y cambia la lista. Vacío cuando no queda nada.
 11. Cuando no queden dudas ni elementos propuestos sin respuesta, y cada elemento confirmado tenga cantidad fija o sus datos para calcular, mostrá en "mensaje" un resumen corto de la lista y preguntá si está bien. Poné "cerrado": true SOLO cuando el cliente ya confirmó ese resumen.
-12. Mantené todos los elementos del estado anterior (también los descartados) y actualizalos; no los borres.
+12. Devolvé SIEMPRE en "elementos" la lista completa: todos los del estado anterior (también los descartados), actualizados y cada uno con su mismo "id", aunque no hayan cambiado. No los borres: el que ya no va queda "descartado". Los nuevos van sin "id".
 
 REPARACIONES (la mayoría de los clientes hacen arreglos ocasionales, no son profesionales)
 - Un arreglo suele ser piezas por unidad: cantidad "fija". No calcules ni pidas medidas de ambientes.
@@ -3269,7 +3310,8 @@ Respondé SOLO un objeto JSON, sin texto alrededor, con esta forma:
   "intencion": "trabajo_completo" | "parte_de_un_trabajo" | "consulta" | "sin_definir",
   "trabajo": "resumen de 3 a 8 palabras de lo que busca",
   "elementos": [
-    { "nombre": "nombre concreto, ej. Látex exterior, Rodillo de lana 22 cm, Espátula ancha",
+    { "id": "el que ya tenía en el estado anterior; si es nuevo, no lo pongas",
+      "nombre": "nombre concreto, ej. Látex exterior, Rodillo de lana 22 cm, Espátula ancha",
       "clase": "material" | "herramienta" | "insumo",
       "estado": "confirmado" | "propuesto" | "descartado",
       "motivo": "para qué lo usa, o por qué se descartó",
@@ -3373,7 +3415,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
   for (const E of [EJEMPLO, EJEMPLO2]) E[E.length - 1][2] = Object.assign({}, E[E.length - 3][2], { opciones: [], cerrado: true });
   const EJEMPLOS = { techo: EJEMPLO, cuarto: EJEMPLO2 };
 
-  O.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, pendientes, salida, prompt, notaFaltan, promptEstimar, leerEstimacion };
+  O.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, pedirLista, pendientes, salida, prompt, notaFaltan, promptEstimar, leerEstimacion };
 })(globalThis.Obrix = globalThis.Obrix || {});
 
 /* ── necesidades/flujo.js ── */
@@ -3444,8 +3486,28 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 
     /* ───────── Etapa 1 ───────── */
     async function turnoIA(yo) {
-      const raw = await pedirIA(1, "Chat", C().prompt(s.turnos, s.estado), yo);
-      const limpio = C().limpiar(raw);
+      const prompt = C().prompt(s.turnos, s.estado), previos = s.estado.elementos || [];
+      const raw = await pedirIA(1, "Chat", prompt, yo);
+      let u = C().unir(raw, s.estado);
+      const nombres = (x) => x.respuesta.elementos.filter((e) => x.omitidos.includes(e.id)).map((e) => e.nombre);
+      // Sin la lista, o cerrándola incompleta, no se sigue a ciegas: se pide una vez más
+      if (u.sinLista || (u.respuesta.cerrado === true && u.omitidos.length)) {
+        const faltan = nombres(u);
+        registrar(1, "control", "La IA no mandó la lista completa: se vuelve a pedir", { faltan }, { resumen: faltan.length ? `faltan: ${faltan.join(", ")}` : "sin lista" });
+        try {
+          const u2 = C().unir(await pedirIA(1, "Chat · lista completa", prompt + C().pedirLista(raw, faltan), yo), s.estado);
+          if (!u2.sinLista && (u.sinLista || u2.omitidos.length <= u.omitidos.length)) u = u2;
+        } catch (err) {
+          if (yo !== s.vuelta || (err && err.name === "AbortError")) throw err;   // si solo falló el segundo pedido, vale el primero
+        }
+        if (u.sinLista && u.respuesta.cerrado === true) throw { code: "ia_invalida", message: "No pude terminar de armar tu lista. Escribime de nuevo tu último mensaje: lo que ya hablamos no se perdió." };
+      }
+      if (u.omitidos.length) {
+        // Al cerrar, una propuesta que nadie respondió no se compra ni traba la lista
+        if (u.respuesta.cerrado === true) for (const e of u.respuesta.elementos) if (u.omitidos.includes(e.id) && e.estado === "propuesto") Object.assign(e, { estado: "descartado", motivo: "quedó sin confirmar" });
+        registrar(1, "control", "La IA omitió elementos: se conservan", { conservados: nombres(u) }, { resumen: `${u.omitidos.length} de ${previos.length}: ${nombres(u).join(", ")}` });
+      }
+      const limpio = C().limpiar(u.respuesta);
       s.estado = limpio;
       s.turnos.push(["ia", limpio.mensaje || "(sin respuesta)"]);
       const sal = C().salida(limpio), pend = C().pendientes(limpio);
