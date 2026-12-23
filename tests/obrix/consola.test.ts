@@ -263,6 +263,100 @@ describe('el chat se puede dejar y retomar (registro, ingreso, recarga)', () => 
   });
 });
 
+describe('la lista de lo que el cliente necesita no se pierde si la IA contesta incompleto', () => {
+  const O = motor();
+  const el = (nombre: string, estado: string, mas = {}) => ({ nombre, clase: 'material', estado, motivo: estado === 'descartado' ? 'ya lo tiene' : 'para pintar', cantidad: { modo: 'fija', valor: 2, unidad: 'u' }, ...mas });
+  const lista = [el('Látex interior', 'confirmado'), el('Enduido', 'confirmado'), el('Rodillo', 'descartado')];
+  const inicio = { mensaje: '¿Está bien la lista?', trabajo: 'pintar un cuarto', datos: { ambiente: 'cuarto' }, elementos: lista };
+  /** Manda un mensaje por cada grupo de respuestas; una respuesta que es Error hace fallar el pedido. */
+  const charla = async (...respuestas: any[]) => {
+    const prompts: string[] = [];
+    const json = async (p: string) => {
+      const r = respuestas[prompts.push(p) - 1];
+      if (r === undefined) throw new Error('pedido de más a la IA');
+      if (r instanceof Error) throw r;
+      return r;
+    };
+    const f = O.flujoV2.crear({ sample: async () => ({ json }), locales: [] });
+    await f.enviar('quiero pintar un cuarto');
+    await f.enviar('sí, está bien');
+    const s = O.conversacionV2.salida(f.sesion.estado);
+    return { f, prompts, s, necesita: s.necesidades.map((x: any) => x.nombre), no: s.descartados.map((x: any) => x.nombre) };
+  };
+
+  it('completa: un pedido por mensaje, y cada elemento lleva su id al próximo prompt', async () => {
+    const r = await charla(inicio, { ...inicio, cerrado: true });
+    expect(r.prompts).toHaveLength(2);
+    expect(r.prompts[1]).toContain('"id":"e1","nombre":"Látex interior"');
+    expect(r.necesita).toEqual(['Látex interior', 'Enduido']);
+    expect(r.no).toEqual(['Rodillo']);
+    expect(r.f.sesion.fase).toBe('confirmar');
+  });
+
+  it('a mitad de la charla, lo omitido (también lo descartado) sigue como estaba', async () => {
+    const r = await charla(inicio, { mensaje: '¿Algo más?', elementos: [{ nombre: 'Látex interior', nota: 'blanco' }, el('Lija', 'propuesto')] });
+    expect(r.prompts).toHaveLength(2);
+    expect(r.necesita).toEqual(['Látex interior', 'Enduido']);
+    expect(r.s.necesidades[0]).toMatchObject({ nota: 'blanco', cantidad: { modo: 'fija', valor: 2 } });
+    expect(r.no).toEqual(['Rodillo']);
+    expect(r.s).toMatchObject({ trabajo: 'pintar un cuarto', datos: { ambiente: 'cuarto' } });
+  });
+
+  it('dice que cerró sin mandar la lista: se la vuelve a pedir y sigue', async () => {
+    for (const mala of [{ mensaje: 'Listo', cerrado: true }, { mensaje: 'Listo', elementos: [], cerrado: true }, { mensaje: 'Listo', materiales: lista, cerrado: true }]) {
+      const r = await charla(inicio, mala, { ...inicio, mensaje: 'Listo', cerrado: true });
+      expect(r.prompts[2]).toContain('CORRECCIÓN');
+      expect(r.necesita).toEqual(['Látex interior', 'Enduido']);
+      expect(r.f.sesion.fase).toBe('confirmar');
+    }
+  });
+
+  it('si insiste sin lista, avisa, no cierra y conserva lo que había', async () => {
+    const mala = { mensaje: 'Listo', cerrado: true };
+    for (const segunda of [mala, new Error('caída')]) {
+      const r = await charla(inicio, mala, segunda);
+      expect(r.f.sesion.turnos.at(-1)[0]).toBe('sis');
+      expect(r.f.sesion.fase).toBe('charla');
+      expect(r.f.sesion.ocupado).toBe(false);
+      expect(r.necesita).toEqual(['Látex interior', 'Enduido']);
+      expect(r.no).toEqual(['Rodillo']);
+    }
+  });
+
+  it('cierra con una lista parcial: pide lo que falta y, si no llega, no pierde materiales', async () => {
+    const parcial = { mensaje: 'Listo', elementos: [lista[0]], cerrado: true };
+    for (const segunda of [parcial, new Error('caída')]) {
+      const r = await charla(inicio, parcial, segunda);
+      expect(r.prompts[2]).toContain('faltan: Enduido, Rodillo');
+      expect(r.necesita).toEqual(['Látex interior', 'Enduido']);
+      expect(r.no).toEqual(['Rodillo']);
+      expect(r.f.sesion.fase).toBe('confirmar');
+    }
+  });
+
+  it('una propuesta omitida al cerrar no se da por aceptada ni traba la lista', async () => {
+    const parcial = { ...inicio, cerrado: true };
+    const r = await charla({ ...inicio, elementos: [...lista, el('Lija', 'propuesto')] }, parcial, parcial);
+    expect(r.necesita).not.toContain('Lija');
+    expect(r.s.descartados).toContainEqual({ nombre: 'Lija', motivo: 'quedó sin confirmar' });
+    expect(r.f.sesion.fase).toBe('confirmar');
+  });
+
+  it('un cambio de nombre con el mismo id no duplica; un id reusado para otra cosa no pisa', () => {
+    const antes = O.conversacionV2.limpiar(O.conversacionV2.unir({ elementos: lista }).respuesta);
+    const nombres = (elementos: any[]) => O.conversacionV2.unir({ elementos }, antes).respuesta.elementos.map((e: any) => `${e.id} ${e.nombre}`);
+    expect(nombres([{ id: 'e3', nombre: 'Rodillo de lana 22 cm' }])).toEqual(['e1 Látex interior', 'e2 Enduido', 'e3 Rodillo de lana 22 cm']);
+    expect(nombres([{ id: 'e1', nombre: 'enduidos' }])).toEqual(['e1 Látex interior', 'e2 enduidos', 'e3 Rodillo']);
+    expect(nombres([{ id: 'e1', nombre: 'Lija' }])).toEqual(['e1 Látex interior', 'e2 Enduido', 'e3 Rodillo', 'e4 Lija']);
+  });
+
+  it('el saludo sin elementos es normal: no se vuelve a pedir nada', async () => {
+    const r = await charla({ mensaje: '¿Qué querés pintar?', elementos: [] }, { mensaje: '¿Interior?', elementos: [] });
+    expect(r.prompts).toHaveLength(2);
+    expect(r.f.sesion.fase).toBe('charla');
+  });
+});
+
 describe('stock en la importación', () => {
   it('entiende sí, no, números y vacío', () => {
     expect(leerStock('Sí')).toBe(true);
