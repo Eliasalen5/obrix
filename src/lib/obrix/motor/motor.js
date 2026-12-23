@@ -3152,7 +3152,7 @@ Respondé SOLO JSON:
  * Turnos: [rol, texto], rol = "hola" (saludo, no va al prompt) | "cli" | "ia" | "nota" (sistema → IA, no la ve el cliente).
  *
  * Exporta: Obrix.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, pedirLista, pendientes, salida,
- *   armar, completarObras, separarKits, obrasDe, problemas, preguntaPendiente, prompt, notaFaltan, promptEstimar, leerEstimacion }
+ *   armar, completarObras, separarKits, obrasDe, problemas, preguntaPendiente, mensajeCierre, prompt, notaFaltan, promptEstimar, leerEstimacion }
  */
 (function (O) {
   "use strict";
@@ -3350,6 +3350,12 @@ Respondé SOLO JSON:
     return [...(omitidos.length ? [`en "elementos" faltan: ${omitidos.join(", ")}`] : []),
       ...(k ? [`el cliente quiere hacer una obra (${nombreObra(k)}) y no está en "obras": agregala con los datos que ya dio (si no la va a construir, poné "intencion": "parte_de_un_trabajo")`] : []),
       ...pendientes(e).map((x) => `pusiste "cerrado": true y queda ${x} (resolvelo con lo que ya dijo el cliente; si no lo dijo, preguntáselo y no cierres)`)];
+  }
+  /** Mensaje al cerrar la lista: lo pone el código, porque la IA promete contactos y pedidos que todavía no existen.
+   *  De lo que escribió la IA solo quedan los avisos de seguridad. */
+  function mensajeCierre(deLaIA) {
+    const avisos = (String(deLaIA).match(/[^.!?\n]+[.!?]*/g) || []).map((x) => x.trim()).filter((x) => /matriculad|olor a gas|cort[aá] la (luz|t[eé]rmica|llave)|ingeniero|arquitecto/i.test(x));
+    return ["¡Listo! Esta es tu lista. Revisala y, si está bien, te digo dónde comprar.", ...avisos].join(" ");
   }
   /** Lo que se le pregunta al cliente cuando la IA insiste en cerrar con algo pendiente. */
   function preguntaPendiente(e) {
@@ -3568,7 +3574,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
   for (const E of [EJEMPLO, EJEMPLO2]) E[E.length - 1][2] = Object.assign({}, E[E.length - 3][2], { opciones: [], cerrado: true });
   const EJEMPLOS = { techo: EJEMPLO, cuarto: EJEMPLO2 };
 
-  O.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, armar, completarObras, separarKits, obrasDe, problemas, preguntaPendiente, SIN_CONFIRMAR, pedirLista, pendientes, salida, prompt, notaFaltan, promptEstimar, leerEstimacion };
+  O.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, armar, completarObras, separarKits, obrasDe, problemas, preguntaPendiente, mensajeCierre, SIN_CONFIRMAR, pedirLista, pendientes, salida, prompt, notaFaltan, promptEstimar, leerEstimacion };
 })(globalThis.Obrix = globalThis.Obrix || {});
 
 /* ── necesidades/flujo.js ── */
@@ -3671,8 +3677,11 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       if (agregados.length) registrar(1, "control", "El código completó la lista", { agregados }, { resumen: agregados.join(", ") });
       if (limpio.cerrado && C().pendientes(limpio).length) { limpio.cerrado = false; limpio.opciones = []; limpio.mensaje = C().preguntaPendiente(limpio); }
       s.estado = limpio;
-      s.turnos.push(["ia", limpio.mensaje || "(sin respuesta)"]);
-      const sal = C().salida(limpio), pend = C().pendientes(limpio);
+      const sal = C().salida(limpio);
+      if (sal.cerrada) limpio.mensaje = C().mensajeCierre(limpio.mensaje);
+      // Si a la cuenta le falta un dato, enseguida se le pregunta al cliente: no se le dice que ya está
+      if (!sal.cerrada || s.devuelto || !etapa2(false).faltan.length) s.turnos.push(["ia", limpio.mensaje || "(sin respuesta)"]);
+      const pend = C().pendientes(limpio);
       registrar(1, "control", "Estado limpio y qué falta", { estado: limpio, pendientes: pend, cerrada: sal.cerrada },
         { resumen: sal.cerrada ? "lista cerrada" : limpio.cerrado ? `la IA cerró, pero falta: ${pend.join(", ")}` : pend.length ? `falta: ${pend.join(", ")}` : "abierta" });
     }
