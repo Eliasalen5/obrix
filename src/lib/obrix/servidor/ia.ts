@@ -1,5 +1,6 @@
-// Cliente de la IA de la Consola: Google AI Studio (GOOGLE_API_KEY) u OpenRouter (OPENROUTER_API_KEY). Solo corre en el servidor:
-// la clave nunca llega al navegador. El motor arma el prompt y espera de vuelta un objeto JSON.
+// Cliente de la IA de la Consola: Claude (ANTHROPIC_API_KEY), Google AI Studio (GOOGLE_API_KEY) u OpenRouter (OPENROUTER_API_KEY).
+// Solo corre en el servidor: la clave nunca llega al navegador. El motor arma el prompt y espera de vuelta un objeto JSON.
+import Anthropic from "@anthropic-ai/sdk";
 
 export class ErrorIA extends Error {
   constructor(
@@ -14,6 +15,7 @@ export class ErrorIA extends Error {
 
 const URL_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
 export const MODELO_POR_DEFECTO = "google/gemma-4-31b-it:free";
+export const MODELO_CLAUDE_POR_DEFECTO = "claude-opus-5-6";
 export const MODELO_GOOGLE_POR_DEFECTO = "gemini-3.1-flash-lite";
 const URL_GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -71,18 +73,81 @@ function textoDeGoogle(cuerpo: unknown): string {
     .join("");
 }
 
-/** Proveedor activo: OBRIX_IA_PROVIDER ("google" | "openrouter"), o el que tenga clave (Google primero). */
-function proveedor(): { tipo: "google" | "openrouter"; clave: string } | null {
-  const google = process.env.GOOGLE_API_KEY?.trim();
-  const openrouter = process.env.OPENROUTER_API_KEY?.trim();
+type TipoProveedor = "anthropic" | "google" | "openrouter";
+
+/**
+ * Proveedor activo: OBRIX_IA_PROVIDER ("anthropic" | "google" | "openrouter"), o el primero que tenga clave, en ese orden.
+ */
+function proveedor(): { tipo: TipoProveedor; clave: string } | null {
+  const claves: Record<TipoProveedor, string | undefined> = {
+    anthropic: process.env.ANTHROPIC_API_KEY?.trim(),
+    google: process.env.GOOGLE_API_KEY?.trim(),
+    openrouter: process.env.OPENROUTER_API_KEY?.trim(),
+  };
+  const orden: TipoProveedor[] = ["anthropic", "google", "openrouter"];
   const pedido = process.env.OBRIX_IA_PROVIDER?.trim().toLowerCase();
-  if (pedido === "openrouter")
-    return openrouter ? { tipo: "openrouter", clave: openrouter } : null;
-  if (pedido === "google")
-    return google ? { tipo: "google", clave: google } : null;
-  if (google) return { tipo: "google", clave: google };
-  if (openrouter) return { tipo: "openrouter", clave: openrouter };
+  const forzado = orden.find((tipo) => tipo === pedido);
+  for (const tipo of forzado ? [forzado] : orden) {
+    const clave = claves[tipo];
+    if (clave) return { tipo, clave };
+  }
   return null;
+}
+
+/** Llama a Claude con el SDK oficial (que ya reintenta los 429 y las caídas) y devuelve el texto de la respuesta. */
+async function textoDeClaude(
+  prompt: string,
+  clave: string,
+  signal: AbortSignal | undefined,
+  tiempo: AbortSignal,
+): Promise<string> {
+  const modelo =
+    process.env.ANTHROPIC_MODEL?.trim() || MODELO_CLAUDE_POR_DEFECTO;
+  let respuesta: Anthropic.Message;
+  try {
+    respuesta = await new Anthropic({ apiKey: clave }).messages.create(
+      {
+        model: modelo,
+        max_tokens: 16_000,
+        messages: [{ role: "user", content: prompt + INSTRUCCION_JSON }],
+      },
+      { signal: signal ? AbortSignal.any([signal, tiempo]) : tiempo },
+    );
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    if (e instanceof Anthropic.RateLimitError)
+      throw new ErrorIA(
+        "La IA está con muchos pedidos: esperá un momento.",
+        429,
+        "rate_limited",
+      );
+    if (tiempo.aborted || e instanceof Anthropic.APIConnectionError)
+      throw new ErrorIA(
+        "La IA tardó demasiado o no está disponible. Probá de nuevo.",
+        504,
+        "ia_caida",
+      );
+    // El detalle (clave inválida, sin crédito, modelo inexistente) va al log del servidor, no al cliente.
+    console.error(
+      `[obrix-ia] Claude falló (modelo ${modelo})`,
+      e instanceof Error ? e.message : e,
+    );
+    throw new ErrorIA(
+      "La IA no está disponible en este momento.",
+      502,
+      "ia_caida",
+    );
+  }
+  // Cortada por largo o rechazada: el texto no sirve, aunque traiga algo.
+  if (respuesta.stop_reason !== "end_turn") {
+    console.error(
+      `[obrix-ia] Claude terminó con ${respuesta.stop_reason} (modelo ${modelo})`,
+    );
+    return "";
+  }
+  return respuesta.content
+    .map((b) => (b.type === "text" ? b.text : ""))
+    .join("");
 }
 
 /** Le manda el prompt al modelo y devuelve el objeto JSON que contesta. */
@@ -98,14 +163,17 @@ export async function pedirJson(
       "sin_ia",
     );
   const { clave } = prov;
-  const google = prov.tipo === "google";
-
-  const modelo = google
-    ? process.env.GOOGLE_MODEL?.trim() || MODELO_GOOGLE_POR_DEFECTO
-    : process.env.OPENROUTER_MODEL?.trim() || MODELO_POR_DEFECTO;
   const espera = Number(process.env.OBRIX_IA_TIMEOUT_MS);
   const limiteMs = Number.isFinite(espera) && espera > 0 ? espera : 90_000;
   const tiempo = AbortSignal.timeout(limiteMs);
+
+  if (prov.tipo === "anthropic")
+    return extraerJson(await textoDeClaude(prompt, clave, signal, tiempo));
+
+  const google = prov.tipo === "google";
+  const modelo = google
+    ? process.env.GOOGLE_MODEL?.trim() || MODELO_GOOGLE_POR_DEFECTO
+    : process.env.OPENROUTER_MODEL?.trim() || MODELO_POR_DEFECTO;
 
   const llamar = () =>
     google
