@@ -435,16 +435,26 @@ export function montarConsola(raiz: HTMLElement, catalogo: CatalogoConsola | nul
     return true;
   }
 
+  /** La lista que arma el código (no lo que escribió la IA), para revisarla antes de buscar. */
+  function previaHTML(): string {
+    const { items, afuera } = F.previa() as { items: { nombre: string; cantidad: number; unidad: string; estimada: boolean }[]; afuera: { nombre: string; motivo: string }[] };
+    return (
+      `<ul class="previa">${items.map((x) => `<li><span>${esc(x.nombre)}</span><b>${x.estimada ? 'aprox. ' : ''}${num(x.cantidad)} ${esc(x.unidad)}</b></li>`).join('')}</ul>` +
+      (afuera.length ? `<section class="sin"><h3>No incluido</h3><ul>${afuera.map((x) => `<li>${esc(x.nombre)} (${esc(x.motivo)})</li>`).join('')}</ul></section>` : '') +
+      `<p class="nota">¿Falta o sobra algo? Escribilo abajo y la corrijo.</p>`
+    );
+  }
+
   /** Antes de recomendar: sin sesión pide registrarse (o ingresar); con sesión pide confirmar con la zona del perfil. */
   function tarjetaConfirmar(): string {
     const error = S.e4.error ? `<p role="alert" style="color:var(--bad)">${esc(S.e4.error)} Podés probar otra vez, elegir otra zona o escribir abajo para cambiar la lista.</p>` : '';
     if (!cuenta().lista) return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p class="nota">Un momento…</p></div>`;
     if (!cuenta().logueado)
-      return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3>
+      return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3>${previaHTML()}
         <p>Para recomendarte dónde comprar, creá tu cuenta gratis o ingresá. Tu conversación no se pierde.</p>
         <div class="acciones"><button class="prim" type="button" data-id="registrarse">Crear cuenta</button><button class="ghost" type="button" data-id="ingresar">Ya tengo cuenta</button></div></div>`;
     const zona = cuenta().zona ?? (esZona(S.zona) ? S.zona : null);
-    return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3><p>¿Te recomiendo dónde comprar? Busco solo en locales de tu zona.</p>${error}
+    return `<div class="m ia tarjeta"><h3>Ya tengo tu lista.</h3>${previaHTML()}<p>¿Te recomiendo dónde comprar? Busco solo en locales de tu zona.</p>${error}
         <label class="campo">Tu zona<select data-id="zona"><option value="">Elegí tu zona…</option>${ZONAS.map((z) => `<option${z === zona ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select></label>
         <p class="nota">${cuenta().zona ? 'Es la zona de tu perfil. Si la cambiás, la actualizamos.' : 'Todavía no tenés zona: la guardamos en tu perfil.'}</p>
         <label class="campo">¿Algo que prefieras? (opcional)<input data-id="pref" placeholder="todo en un lugar, lo más barato, no tengo auto…" value="${esc(S.preferencia)}"></label>

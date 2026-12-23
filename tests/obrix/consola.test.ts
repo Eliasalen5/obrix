@@ -357,6 +357,123 @@ describe('la lista de lo que el cliente necesita no se pierde si la IA contesta 
   });
 });
 
+describe('una obra lleva todos sus materiales aunque la IA solo los nombre', () => {
+  const O = motor();
+  const { locales } = catalogoParaConsola(crearDatosSemilla());
+  const MAMPOSTERIA = ['Ladrillo común', 'Ladrillo refractario', 'Mortero refractario', 'Cemento portland', 'Cal hidráulica', 'Arena gruesa'];
+  const datos = { frente_m: 1.2, mesada: false };
+  const obra = { calculo: 'parrilla', datos };
+  const fija = (nombre: string, estado = 'confirmado', mas = {}) => ({ nombre, clase: 'material', estado, cantidad: { modo: 'fija', valor: 1, unidad: 'u' }, ...mas });
+  const calc = (nombre: string, material: string | null, estado = 'confirmado', d: object = datos) => ({ nombre, clase: 'material', estado, cantidad: { modo: 'calcular', calculo: 'parrilla', material, datos: d, faltan: [] } });
+  const piezas = [fija('Parrilla de hierro'), fija('Brasero')];
+  const kit = fija('Kit de herramientas de albañilería');
+  const PROPONE = 'Te propongo sumar una parrilla de hierro y un brasero, además de las herramientas básicas de albañilería (balde, cuchara, nivel) por si no las tenés.';
+  const r = (elementos: any[], mas = {}) => ({ mensaje: 'Listo', intencion: 'trabajo_completo', trabajo: 'hacer una parrilla', elementos, cerrado: true, ...mas });
+  /** La charla real: dos mensajes del cliente. La última respuesta se repite si la IA insiste. */
+  const charla = async (respuestas: any[], primero = 'necesito hacer una parrilla en mi patio') => {
+    const prompts: string[] = [];
+    const json = async (p: string) => {
+      if (!p.startsWith('Sos el asistente que cierra')) return respuestas[Math.min(prompts.push(p), respuestas.length) - 1];
+      const d = JSON.parse(p.split('DATOS:\n')[1].split('\n\nRespondé')[0]);
+      // La IA de la etapa 4 no dice nada de lo que no encontró
+      return { eleccion: d.necesidades.filter((n: any) => n.opciones.length).map((n: any) => ({ necesidad: n.id, opcion: n.opciones[0].id })), sinElegir: [], mensaje: 'Te conviene esto.', alternativas: [] };
+    };
+    const f = O.flujoV2.crear({ sample: async () => ({ json }), locales });
+    await f.enviar(primero);
+    if (f.sesion.fase === 'charla') await f.enviar('1,20 m de frente, sin mesada. Agregá todo');
+    return { f, prompts, previa: () => f.previa().items.map((x: any) => x.nombre) };
+  };
+  const inicio = { mensaje: PROPONE, intencion: 'trabajo_completo', trabajo: 'hacer una parrilla', elementos: [], cerrado: false };
+
+  it('con la obra anotada, el código agrega cada material con su cuenta y separa el kit', async () => {
+    const { f, previa } = await charla([inicio, r([...piezas, kit], { obras: [obra] })]);
+    expect(previa()).toEqual(['Parrilla de hierro', 'Brasero', 'Balde', 'Cuchara', 'Nivel', ...MAMPOSTERIA]);
+    expect(f.previa().items.find((x: any) => x.nombre === 'Ladrillo común').cantidad).toBeGreaterThanOrEqual(276);
+    expect(f.previa().afuera).toEqual([]);
+    await f.confirmar('CABA');
+    const v = f.vista();
+    const comprados = v.lista.grupos.flatMap((g: any) => g.items.map((x: any) => x.nombre));
+    expect(comprados).toEqual(expect.arrayContaining(['Ladrillo común', 'Cemento portland', 'Cal hidráulica', 'Arena gruesa', 'Parrilla de hierro', 'Nivel']));
+    // Todo lo de la lista está comprado o en "No incluido", aunque la IA no lo haya dicho
+    expect([...comprados, ...v.sinElegir.map((x: any) => x.nombre)].sort()).toEqual([...previa()].sort());
+    expect(v.sinElegir.every((x: any) => x.motivo)).toBe(true);
+  });
+
+  it('un elemento general ("materiales de construcción") se reemplaza por los materiales', async () => {
+    for (const material of [null, 'hierro_parrilla']) for (const intencion of ['trabajo_completo', 'sin_definir']) {
+      const { previa } = await charla([inicio, r([calc('Materiales de construcción', material), ...piezas], { intencion })]);
+      expect(previa()).toEqual(['Parrilla de hierro', 'Brasero', ...MAMPOSTERIA]);
+    }
+  });
+
+  it('si la IA solo los nombra, se le vuelve a pedir la obra', async () => {
+    const { prompts, previa } = await charla([inicio, r(piezas), r(piezas, { obras: [obra] })]);
+    expect(prompts).toHaveLength(3);
+    expect(prompts[2]).toContain('no está en "obras"');
+    expect(previa()).toEqual(expect.arrayContaining(MAMPOSTERIA));
+  });
+
+  it('propuestos y omitidos al cerrar: los de la obra van, no se descartan', async () => {
+    const mamposteria = [calc('Ladrillos', 'ladrillo_comun_parrilla', 'propuesto'), calc('Cemento', 'cemento_parrilla', 'propuesto')];
+    const { previa } = await charla([{ ...inicio, elementos: mamposteria }, r(piezas)]);
+    expect(previa()).toEqual(['Ladrillos', 'Cemento', 'Ladrillo refractario', 'Mortero refractario', 'Cal hidráulica', 'Arena gruesa', 'Parrilla de hierro', 'Brasero']);
+  });
+
+  it('respeta lo que el cliente ya tiene o pidió con su cantidad, y no duplica nombres parecidos', async () => {
+    const { f, previa } = await charla([inicio, r([fija('Arena', 'descartado', { motivo: 'ya lo tiene' }), fija('Cemento', 'confirmado', { cantidad: { modo: 'fija', valor: 2, unidad: 'bolsas' } }), fija('Ladrillos refractarios')], { obras: [obra] })]);
+    expect(previa()).toEqual(['Cemento', 'Ladrillos refractarios', 'Ladrillo común', 'Mortero refractario', 'Cal hidráulica']);
+    expect(f.previa().items[0]).toMatchObject({ cantidad: 2, unidad: 'bolsas' });
+    expect(f.previa().items[1].cantidad).toBeGreaterThanOrEqual(48);
+  });
+
+  it('no agrega una obra que el cliente no pidió', async () => {
+    const compra = await charla([r([fija('Parrilla de hierro')], { trabajo: 'comprar parrilla' })], 'quiero comprar una parrilla de hierro');
+    expect(compra.prompts).toHaveLength(1);
+    expect(compra.previa()).toEqual(['Parrilla de hierro']);
+    const parte = await charla([r([calc('Cal', 'cal_parrilla')], { intencion: 'parte_de_un_trabajo' })], 'necesito la cal para hacer una parrilla');
+    expect(parte.prompts).toHaveLength(1);
+    expect(parte.previa()).toEqual(['Cal']);
+    const desiste = await charla([{ ...inicio, obras: [obra] }, r(piezas.slice(0, 1), { obras: [{ ...obra, descartada: true }], elementos: [fija('Parrilla de hierro'), ...MAMPOSTERIA.map((x) => fija(x, 'descartado'))] })]);
+    expect(desiste.previa()).toEqual(['Parrilla de hierro']);
+  });
+
+  it('si falta un dato de la obra lo pregunta; si no aparece, lo dice en "No incluido"', async () => {
+    const { f, prompts } = await charla([inicio, r(piezas, { obras: [{ calculo: 'parrilla', datos: { mesada: false } }] })]);
+    expect(prompts.at(-1)).toContain('para calcular faltan: frente de la parrilla en metros');
+    expect(f.previa().afuera).toEqual([{ nombre: 'Materiales de parrilla', motivo: 'falta saber frente de la parrilla en metros' }]);
+  });
+
+  it('la mesada agrega sus materiales y sacarla los saca', () => {
+    const C = O.conversacionV2;
+    const con = C.armar({ elementos: [], obras: [{ calculo: 'parrilla', datos: { frente_m: 1.2, mesada: true } }] }, []);
+    expect(con.elementos.map((x: any) => x.nombre)).toEqual(expect.arrayContaining(['Hierro aletado 8 mm', 'Piedra partida 6-20']));
+    const confirmados = (e: any) => e.elementos.filter((x: any) => x.estado === 'confirmado').map((x: any) => x.nombre);
+    const sin = C.armar(C.unir({ elementos: con.elementos, obras: [{ calculo: 'parrilla', datos: { mesada: false } }] }, con).respuesta, []);
+    expect(confirmados(sin)).toEqual(MAMPOSTERIA);
+    const otraVez = C.armar(C.unir({ elementos: sin.elementos, obras: [{ calculo: 'parrilla', datos: { mesada: true } }] }, sin).respuesta, []);
+    expect(confirmados(otraVez).sort()).toEqual(confirmados(con).sort());
+  });
+
+  it('muro con encadenado: dos obras, sin mezclar sus materiales', () => {
+    const e = O.conversacionV2.armar({ elementos: [], obras: [{ calculo: 'muro', datos: { largo_m: 5, alto_m: 2, ladrillo: 'hueco_12' } }, { calculo: 'encadenado', datos: { metros: 12 } }] }, []);
+    const materiales = e.elementos.map((x: any) => x.cantidad.material);
+    expect(new Set(materiales).size).toBe(9);
+    expect(new Set(e.elementos.map((x: any) => x.nombre)).size).toBe(9);
+    expect(O.cantidadesV2.calcularTodo(O.conversacionV2.salida(e)).items.every((x: any) => x.estado === 'calculada')).toBe(true);
+  });
+
+  it('un kit que no dice qué trae queda como está: no se inventa', () => {
+    const e = O.conversacionV2.armar({ elementos: [kit] }, [['ia', '¿Sumo un kit de herramientas?']]);
+    expect(e.elementos.map((x: any) => x.nombre)).toEqual([kit.nombre]);
+  });
+
+  it('cerrar con una propuesta sin resolver no deja el chat trabado: le pregunta al cliente', async () => {
+    const { f } = await charla([{ ...inicio, trabajo: 'pintar' }, r([fija('Látex'), fija('Lija', 'propuesto')], { trabajo: 'pintar' })], 'quiero pintar');
+    expect(f.sesion.fase).toBe('charla');
+    expect(f.sesion.turnos.at(-1)).toEqual(['ia', 'Antes de cerrar la lista: ¿Sumo a la lista lija, o ya lo tenés?']);
+  });
+});
+
 describe('stock en la importación', () => {
   it('entiende sí, no, números y vacío', () => {
     expect(leerStock('Sí')).toBe(true);
