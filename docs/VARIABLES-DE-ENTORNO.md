@@ -14,7 +14,7 @@ Qué variables usa Obrix, para qué sirven y dónde se cargan.
 | `DATABASE_URL` | Sí | Sí | Conexión TCP a PostgreSQL (Prisma Postgres). |
 | `NEXTAUTH_SECRET` | Sí | Sí | Firma las sesiones y los tokens. Uno distinto por entorno. |
 | `NEXTAUTH_URL` | No | Sí | URL del sitio. Local: `http://localhost:3000`. Producción: `https://obrix-five.vercel.app`. |
-| `ANTHROPIC_API_KEY` | Sí | No | IA de la Consola con Claude. Si está, es la que se usa. Alcanza con una de las tres claves de IA. |
+| `ANTHROPIC_API_KEY` | Sí | No | IA de la Consola con Claude (modelo fijo en el código: `MODELO_CLAUDE`, en `src/lib/obrix/servidor/ia.ts`). Si está, es la que se usa. Alcanza con una de las tres claves de IA. |
 | `GOOGLE_API_KEY` | Sí | Sí | IA de la Consola con Google AI Studio. |
 | `OPENROUTER_API_KEY` | Sí | Sí | IA de la Consola con OpenRouter. |
 
@@ -22,7 +22,6 @@ Qué variables usa Obrix, para qué sirven y dónde se cargan.
 
 | Variable | Secreta | En Vercel | Si falta |
 | --- | --- | --- | --- |
-| `ANTHROPIC_MODEL` | No | No | `claude-opus-5-6` |
 | `GOOGLE_MODEL` | No | Sí | `gemini-3.1-flash-lite` |
 | `OPENROUTER_MODEL` | No | Sí | `google/gemma-4-31b-it:free` |
 | `OBRIX_IA_PROVIDER` | No | No | Se usa la primera con clave: Claude, Google, OpenRouter. Con `anthropic`, `google` u `openrouter` se fuerza una. |

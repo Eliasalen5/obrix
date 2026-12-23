@@ -15,7 +15,8 @@ export class ErrorIA extends Error {
 
 const URL_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
 export const MODELO_POR_DEFECTO = "google/gemma-4-31b-it:free";
-export const MODELO_CLAUDE_POR_DEFECTO = "claude-opus-5-6";
+/** El modelo de Claude se elige acá, no por variable de entorno. */
+export const MODELO_CLAUDE = "claude-sonnet-5-6";
 export const MODELO_GOOGLE_POR_DEFECTO = "gemini-3.1-flash-lite";
 const URL_GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -101,13 +102,11 @@ async function textoDeClaude(
   signal: AbortSignal | undefined,
   tiempo: AbortSignal,
 ): Promise<string> {
-  const modelo =
-    process.env.ANTHROPIC_MODEL?.trim() || MODELO_CLAUDE_POR_DEFECTO;
   let respuesta: Anthropic.Message;
   try {
     respuesta = await new Anthropic({ apiKey: clave }).messages.create(
       {
-        model: modelo,
+        model: MODELO_CLAUDE,
         max_tokens: 16_000,
         messages: [{ role: "user", content: prompt + INSTRUCCION_JSON }],
       },
@@ -129,7 +128,7 @@ async function textoDeClaude(
       );
     // El detalle (clave inválida, sin crédito, modelo inexistente) va al log del servidor, no al cliente.
     console.error(
-      `[obrix-ia] Claude falló (modelo ${modelo})`,
+      `[obrix-ia] Claude falló (modelo ${MODELO_CLAUDE})`,
       e instanceof Error ? e.message : e,
     );
     throw new ErrorIA(
@@ -141,7 +140,7 @@ async function textoDeClaude(
   // Cortada por largo o rechazada: el texto no sirve, aunque traiga algo.
   if (respuesta.stop_reason !== "end_turn") {
     console.error(
-      `[obrix-ia] Claude terminó con ${respuesta.stop_reason} (modelo ${modelo})`,
+      `[obrix-ia] Claude terminó con ${respuesta.stop_reason} (modelo ${MODELO_CLAUDE})`,
     );
     return "";
   }
