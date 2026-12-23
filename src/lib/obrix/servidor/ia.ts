@@ -16,7 +16,7 @@ export class ErrorIA extends Error {
 const URL_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
 export const MODELO_POR_DEFECTO = "google/gemma-4-31b-it:free";
 /** El modelo de Claude se elige acá, no por variable de entorno. */
-export const MODELO_CLAUDE = "claude-sonnet-5-6";
+export const MODELO_CLAUDE = "claude-haiku-5-5";
 export const MODELO_GOOGLE_POR_DEFECTO = "gemini-3.1-flash-lite";
 const URL_GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models";
 
