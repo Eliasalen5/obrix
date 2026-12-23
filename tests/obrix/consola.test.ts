@@ -443,6 +443,20 @@ describe('una obra lleva todos sus materiales aunque la IA solo los nombre', () 
     expect(f.previa().afuera).toEqual([{ nombre: 'Materiales de parrilla', motivo: 'falta saber frente de la parrilla en metros' }]);
   });
 
+  it('al cerrar, el mensaje lo pone el código: no promete contacto ni pedido, y conserva los avisos de seguridad', async () => {
+    const mensaje = '¡Buenísimo! Ya quedó registrado tu pedido. La conexión de gas la hace un gasista matriculado. En breve te vamos a estar contactando.';
+    const { f } = await charla([inicio, r(piezas, { obras: [obra], mensaje })]);
+    expect(f.sesion.turnos.at(-1)).toEqual(['ia', '¡Listo! Esta es tu lista. Revisala y, si está bien, te digo dónde comprar. La conexión de gas la hace un gasista matriculado.']);
+    expect(f.sesion.turnos.filter(([rol]: any) => rol === 'ia')).toHaveLength(2);
+  });
+
+  it('si cierra pero falta un dato, el cliente ve solo la pregunta', async () => {
+    const sinFrente = { calculo: 'parrilla', datos: { mesada: false } };
+    const { f } = await charla([inicio, r(piezas, { obras: [sinFrente], mensaje: 'Ya quedó registrado.' }), r(piezas, { obras: [sinFrente], mensaje: '¿Cuánto tiene de frente?', cerrado: false })]);
+    expect(f.sesion.fase).toBe('charla');
+    expect(f.sesion.turnos.filter(([rol]: any) => rol === 'ia').map(([, x]: any) => x)).toEqual([PROPONE, '¿Cuánto tiene de frente?']);
+  });
+
   it('la mesada agrega sus materiales y sacarla los saca', () => {
     const C = O.conversacionV2;
     const con = C.armar({ elementos: [], obras: [{ calculo: 'parrilla', datos: { frente_m: 1.2, mesada: true } }] }, []);
