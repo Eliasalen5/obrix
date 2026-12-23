@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorIA, extraerJson, pedirJson } from "@/lib/obrix/servidor/ia";
 
 beforeEach(() => {
-  for (const v of ["ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OBRIX_IA_PROVIDER"]) vi.stubEnv(v, "");
+  for (const v of ["ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OBRIX_IA_PROVIDER"]) vi.stubEnv(v, "");
 });
 
 afterEach(() => {
@@ -43,7 +43,7 @@ describe("pedirJson", () => {
 
 describe("pedirJson con Claude", () => {
   const mensaje = (texto: string, stop_reason = "end_turn") => ({
-    id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-6", stop_reason, stop_sequence: null,
+    id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason, stop_sequence: null,
     content: [{ type: "text", text: texto }], usage: { input_tokens: 1, output_tokens: 1 },
   });
   const simular = (cuerpo: unknown, status = 200) => {
@@ -53,14 +53,13 @@ describe("pedirJson con Claude", () => {
     return f;
   };
 
-  it("con su clave es el proveedor por defecto y usa ANTHROPIC_MODEL", async () => {
+  it("con su clave es el proveedor por defecto y usa Sonnet", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
-    vi.stubEnv("ANTHROPIC_MODEL", "claude-haiku-5-5");
     vi.stubEnv("GOOGLE_API_KEY", "g");
     const f = simular(mensaje('{"ok":true}'));
     await expect(pedirJson("x")).resolves.toEqual({ ok: true });
     expect(String(f.mock.calls[0][0])).toContain("api.anthropic.com");
-    expect(JSON.parse(String(f.mock.calls[0][1]?.body)).model).toBe("claude-haiku-5-5");
+    expect(JSON.parse(String(f.mock.calls[0][1]?.body)).model).toBe("claude-sonnet-5-6");
   });
   it("OBRIX_IA_PROVIDER=google vuelve a Google aunque esté la clave de Claude", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
