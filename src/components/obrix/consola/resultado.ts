@@ -41,7 +41,7 @@ export function resultadoDe(v: any, zona: string, avisosDe: (item: any) => strin
         };
       }),
     })),
-    sinElegir: v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`.slice(0, 400)),
+    sinElegir: v.sinElegir.map((x: any) => `${x.nombre} (${x.motivo})`.slice(0, 400)).slice(0, 50),
     ...(zona ? { zona: zona.slice(0, 80) } : {}),
   };
 }

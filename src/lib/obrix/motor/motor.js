@@ -2535,7 +2535,19 @@ BUSCAPOLO`
     };
   }
 
-  O.cantidadesV2 = { MATERIALES, CALCULOS, medir, calcular, calcularTodo, buscarMaterial, avisos, formato: n };
+  /** Obras con receta: el código sabe todos los materiales que llevan (el cableado no: depende del cable elegido). */
+  const OBRAS = ["parrilla", "muro", "hormigon", "encadenado"];
+  /** Todos los materiales de una obra → { falta } o { materiales: [{ id, tipoId, nombre, lleva }] } (lleva: false = con estos datos no va). */
+  function materialesDe(calculo, datos) {
+    const r = COMPUESTAS[calculo](datos || {});
+    if (r.falta) return { falta: r.falta };
+    return { materiales: MATERIALES.filter((m) => m.calculo === calculo).map((m) => {
+      const l = r.lineas.find((x) => m.toma.includes(x.tipoId) && x.cantidad > 0), tipoId = l ? l.tipoId : m.tipoId;
+      return { id: m.id, tipoId, nombre: TX().tipo(tipoId).nombre, lleva: !!l };
+    }) };
+  }
+
+  O.cantidadesV2 = { OBRAS, materialesDe, MATERIALES, CALCULOS, medir, calcular, calcularTodo, buscarMaterial, avisos, formato: n };
 })(globalThis.Obrix = globalThis.Obrix || {});
 
 /* ── necesidades/productos.js ── */
@@ -2763,7 +2775,7 @@ BUSCAPOLO`
       necesario: nec.valor != null ? prolijo(nec.valor) : null, envasesPedidos: nec.envases != null ? nec.envases : null,
       nota: nec.envases != null ? `Se pidieron ${nec.envases} ${nec.palabra}: se muestran ${nec.envases} de cada envase, el tamaño cambia según el producto.` : "",
       estado: productos.length ? "con_productos" : "sin_productos",
-      motivo: productos.length ? "" : "ningún local lo tiene cargado",
+      motivo: productos.length ? "" : "ningún local de tu zona lo tiene cargado",
       productos, combinaciones, ofertas, locales: new Set(productos.flatMap((p) => p.locales.map((l) => l.localId))).size
     };
   }
@@ -3140,7 +3152,7 @@ Respondé SOLO JSON:
  * Turnos: [rol, texto], rol = "hola" (saludo, no va al prompt) | "cli" | "ia" | "nota" (sistema → IA, no la ve el cliente).
  *
  * Exporta: Obrix.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, pedirLista, pendientes, salida,
- *   prompt, notaFaltan, promptEstimar, leerEstimacion }
+ *   armar, completarObras, separarKits, obrasDe, problemas, preguntaPendiente, prompt, notaFaltan, promptEstimar, leerEstimacion }
  */
 (function (O) {
   "use strict";
@@ -3149,11 +3161,13 @@ Respondé SOLO JSON:
   const SALUDO = "Hola. Contame qué querés hacer o qué estás buscando.";
   const INICIOS = ["Quiero pintar un cuarto", "¿Qué necesito para pintar el techo?", "Necesito 2 bolsas de cemento"];
 
-  function vacio() { return { intencion: "sin_definir", trabajo: "", elementos: [], datos: {}, dudas: [], avisos: [], cerrado: false, opciones: [] }; }
+  function vacio() { return { intencion: "sin_definir", trabajo: "", elementos: [], obras: [], datos: {}, dudas: [], avisos: [], cerrado: false, opciones: [] }; }
 
   /* ---------- Validación del estado que devuelve la IA (el código no confía a ciegas) ---------- */
   const ESTADOS = ["confirmado", "propuesto", "descartado"], CLASES = ["material", "herramienta", "insumo"];
   const INTENCIONES = ["trabajo_completo", "parte_de_un_trabajo", "consulta", "sin_definir"];
+  const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  const esObra = (o) => !!o && !!CV() && CV().OBRAS.includes(o.calculo);
   function limpiarCantidad(c) {
     if (!c || typeof c !== "object") return { modo: "a_definir" };
     if (c.modo === "fija") { const v = Number(c.valor); return v > 0 ? { modo: "fija", valor: v, unidad: String(c.unidad || "u") } : { modo: "a_definir" }; }
@@ -3175,6 +3189,7 @@ Respondé SOLO JSON:
       mensaje: String(x.mensaje || ""), opciones: strs(x.opciones, 4),
       intencion: INTENCIONES.includes(x.intencion) ? x.intencion : "sin_definir",
       trabajo: String(x.trabajo || ""), elementos,
+      obras: (Array.isArray(x.obras) ? x.obras : []).filter(esObra).map((o) => ({ calculo: o.calculo, datos: esObjeto(o.datos) ? o.datos : {}, ...(o.descartada === true ? { descartada: true } : {}) })),
       datos: x.datos && typeof x.datos === "object" && !Array.isArray(x.datos) ? x.datos : {},
       dudas: strs(x.dudas, 5), avisos: strs(x.avisos, 4), cerrado: x.cerrado === true
     };
@@ -3206,17 +3221,150 @@ Respondé SOLO JSON:
     const elementos = previos.map((p) => (deQuien.has(p) ? { ...p, ...conValor(deQuien.get(p)), id: p.id } : p))
       .concat(llegan.filter((e) => !par.has(e)).map((e) => ({ ...e, id: `e${++ult}` })));
     const conDatos = x.datos && typeof x.datos === "object" && Object.keys(x.datos).length;
+    // Obras: igual que los elementos, la que no manda sigue; los datos nuevos se suman a los que ya había
+    const obrasLlegan = (Array.isArray(x.obras) ? x.obras : []).filter(esObra), obrasPrevias = Array.isArray(ant.obras) ? ant.obras : [];
+    const previasDe = (k) => obrasPrevias.filter((o) => o.calculo === k);
+    const obras = obrasPrevias.filter((o) => !obrasLlegan.some((q) => q.calculo === o.calculo))
+      .concat(obrasLlegan.map((o) => (previasDe(o.calculo).length === 1 && obrasLlegan.filter((q) => q.calculo === o.calculo).length === 1
+        ? { ...o, datos: { ...previasDe(o.calculo)[0].datos, ...conValor(esObjeto(o.datos) ? o.datos : {}) } } : o)));
     return {
-      respuesta: { ...x, elementos, trabajo: x.trabajo || ant.trabajo, datos: conDatos ? x.datos : ant.datos, intencion: INTENCIONES.includes(x.intencion) ? x.intencion : ant.intencion },
+      respuesta: { ...x, elementos, obras, trabajo: x.trabajo || ant.trabajo, datos: conDatos ? x.datos : ant.datos, intencion: INTENCIONES.includes(x.intencion) ? x.intencion : ant.intencion },
       omitidos: previos.filter((p) => !usados.has(p)).map((p) => p.id),
       sinLista: !Array.isArray(x.elementos) || (!llegan.length && (previos.length > 0 || x.cerrado === true))
     };
   }
+
+  /* ---------- La lista completa de una obra la arma el código, no la memoria de la IA ---------- */
+  const SIN_CONFIRMAR = "quedó sin confirmar", NO_LLEVA = "no hace falta en este trabajo";
+  const nombreObra = (k) => CV().CALCULOS[k].nombre;
+  /** Un elemento que nombra todo junto ("Materiales de construcción", "Mezcla"): no se puede calcular ni buscar. */
+  const esGeneral = (e, k) => ["material", "mezcla", "mamposteria"].includes(palabras(e.nombre)[0]) &&
+    (e.cantidad.calculo === k || (!e.cantidad.calculo && /construcci|alba|obra|parrilla|muro|pared|hormig|mezcla|mamposter/i.test(e.nombre)));
+  /**
+   * Las obras del pedido, una por cuenta: las que anotó la IA y, si es un trabajo completo, las que se deducen
+   * de sus elementos. Con dos distintas de la misma cuenta (dos muros) no se deduce nada: quedan los elementos.
+   */
+  function obrasDe(e) {
+    if (!CV()) return [];
+    const res = [];
+    for (const k of CV().OBRAS) {
+      const dichas = (e.obras || []).filter((o) => o.calculo === k);
+      if (dichas.length > 1 || (dichas[0] && dichas[0].descartada)) continue;
+      const els = e.elementos.filter((x) => x.estado !== "descartado" && x.cantidad.modo === "calcular" && x.cantidad.calculo === k);
+      const completo = e.intencion === "trabajo_completo" || (e.intencion === "sin_definir" && els.some((x) => esGeneral(x, k)));
+      if (!dichas.length && (!els.length || !completo)) continue;
+      const datos = {};
+      let distintas = false;
+      for (const x of els) for (const [c, v] of Object.entries(x.cantidad.datos)) { if (c in datos && JSON.stringify(datos[c]) !== JSON.stringify(v)) distintas = true; datos[c] = v; }
+      if (distintas && !dichas.length) continue;
+      res.push({ calculo: k, datos: { ...datos, ...(dichas[0] ? dichas[0].datos : {}) }, dicha: !!dichas.length, con: els.length });
+    }
+    return res;
+  }
+  /** ¿Este elemento es ese material de la obra? Por id, por tipo o por el nombre a secas ("Ladrillos", "Hierro"). */
+  function esMaterial(e, mat, materiales, obras) {
+    const id = e.cantidad.material, m = id && CV().MATERIALES.find((x) => x.id === id);
+    if (m && m.id === mat.id) return true;
+    if (m && obras.some((o) => o.calculo === m.calculo)) return false;   // ya es de esta obra (otro material) o de otra
+    const cand = O.normalizar.detectarTipo(O.normalizar.normalizarTexto(e.nombre))[0], w = palabras(e.nombre), suyas = palabras(mat.nombre);
+    if (cand && cand.tipoId === mat.tipoId) return true;
+    if (w[0] !== suyas[0]) return false;
+    if (cand && palabras(O.taxonomia.tipo(cand.tipoId).nombre).slice(1).some((x) => w.includes(x))) return false;   // "Arena fina" no es la gruesa
+    return !materiales.some((o) => o !== mat && palabras(o.nombre).some((x) => !suyas.includes(x) && w.includes(x)));
+  }
+  /**
+   * Completa el estado: agrega los materiales que le faltan a cada obra, con los datos de la obra, y saca los
+   * elementos generales que reemplazan. Lo que el cliente descartó o pidió con una cantidad propia no se toca.
+   */
+  function completarObras(e) {
+    const obras = obrasDe(e);
+    let ult = e.elementos.reduce((m, x) => Math.max(m, Number(/^e(\d+)$/.exec(x.id || "")?.[1] || 0)), 0), elementos = e.elementos.slice();
+    for (const o of obras) {
+      const r = CV().materialesDe(o.calculo, o.datos);
+      if (r.falta) continue;
+      const generales = elementos.filter((x) => esGeneral(x, o.calculo));
+      if (generales.some((x) => x.estado === "descartado")) continue;   // ya tiene los materiales
+      const estado = generales.length ? generales[0].estado : "confirmado", usados = new Set();
+      elementos = elementos.filter((x) => !generales.includes(x));
+      for (const mat of r.materiales) {
+        const cantidad = { modo: "calcular", calculo: o.calculo, material: mat.id, datos: { ...o.datos }, faltan: [] };
+        const x = elementos.find((q) => !usados.has(q) && esMaterial(q, mat, r.materiales, obras));
+        if (x) {
+          usados.add(x);
+          const i = elementos.indexOf(x), propia = x.cantidad.modo === "fija" && (x.cantidad.valor > 1 || x.cantidad.unidad !== "u");
+          const nuevo = !mat.lleva ? (x.estado === "descartado" || propia ? x : { ...x, estado: "descartado", motivo: NO_LLEVA })
+            : { ...x, ...(x.estado === "descartado" && x.motivo === NO_LLEVA ? { estado: "confirmado", motivo: `para ${nombreObra(o.calculo)}` } : {}), cantidad: propia ? x.cantidad : cantidad };
+          elementos[i] = nuevo;
+          usados.add(nuevo);
+        } else if (mat.lleva) {
+          const repetido = elementos.some((q) => palabras(q.nombre).join(" ") === palabras(mat.nombre).join(" "));
+          const n = { id: `e${++ult}`, nombre: repetido ? `${mat.nombre} (${nombreObra(o.calculo)})` : mat.nombre, clase: "material", estado, motivo: `para ${nombreObra(o.calculo)}`, nota: "", cantidad };
+          elementos.push(n);
+          usados.add(n);
+        }
+      }
+    }
+    return { ...e, elementos };
+  }
+  /** Obras a las que les falta un dato y que ningún elemento reclama por su cuenta. */
+  function obrasIncompletas(e) {
+    return obrasDe(e).filter((o) => o.dicha && !o.con).map((o) => ({ nombre: `Materiales de ${nombreObra(o.calculo)}`, faltan: CV().materialesDe(o.calculo, o.datos).falta })).filter((o) => o.faltan);
+  }
+  /** "Kit de herramientas" → balde, cuchara y nivel, si el elemento o el chat dicen cuáles son. Si no, queda como está. */
+  function separarKits(e, turnos) {
+    const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const esKit = (x) => /^(kit|set|juego|caja)\b.*\bherramienta|^herramientas?\b/.test(norm(x.nombre));
+    if (!e.elementos.some(esKit)) return e;
+    const tipoDe = (t) => { const c = O.normalizar.detectarTipo(O.normalizar.normalizarTexto(t))[0]; return c ? c.tipoId : null; };
+    const leerLista = (t) => {
+      const vistos = new Map();
+      for (const parte of String(t || "").replace(/^[^(:]*[(:]/, "").split(/,|;|\/|\s[ye]\s|[().]/)) {
+        const nombre = parte.trim().replace(/^(un|una|el|la|los|las)\s+/i, ""), tipo = nombre && nombre.length <= 40 ? tipoDe(nombre) : null;
+        if (tipo && O.taxonomia.tipo(tipo).herramienta && !vistos.has(tipo)) vistos.set(tipo, nombre[0].toUpperCase() + nombre.slice(1));
+      }
+      return [...vistos];
+    };
+    const delChat = (turnos || []).filter(([r]) => r === "ia").map(([, t]) => /herramientas?[^(:.]*[(:][^).]*/i.exec(t)?.[0]).filter(Boolean).reverse();
+    let ult = e.elementos.reduce((m, x) => Math.max(m, Number(/^e(\d+)$/.exec(x.id || "")?.[1] || 0)), 0);
+    const estan = new Set(e.elementos.filter((x) => !esKit(x)).map((x) => tipoDe(x.nombre)).filter(Boolean));
+    return { ...e, elementos: e.elementos.flatMap((x) => {
+      if (!esKit(x)) return [x];
+      const lista = [x.nombre, x.nota, x.motivo, ...delChat].map(leerLista).find((l) => l.length > 1);
+      if (!lista) return [x];
+      return lista.filter(([t]) => !estan.has(t) && estan.add(t)).map(([, nombre]) => ({ ...x, id: `e${++ult}`, nombre, clase: "herramienta", nota: "", cantidad: { modo: "fija", valor: 1, unidad: "u" } }));
+    }) };
+  }
+  /** Respuesta de la IA (ya unida) → estado listo para usar. */
+  const armar = (respuesta, turnos) => completarObras(separarKits(limpiar(respuesta), turnos));
+  /** Obra que el cliente dijo que quiere hacer y la IA no anotó en ningún lado. null si no hay. */
+  function obraSinAnotar(turnos, e) {
+    if (e.intencion === "consulta" || e.intencion === "parte_de_un_trabajo") return null;
+    const t = turnos.filter(([r]) => r === "cli").map(([, x]) => x).join(". ").toLowerCase();
+    const dice = (cosa) => new RegExp(`\\b(hacer|hacerme|construir|levantar|armar)\\s+(?:(?:un|una|el|la|mi|otra|otro)\\s+)?(?:${cosa})\\b(?!\\s+(?:de\\s+(?:hierro|durlock|yeso|madera|chapa)|el[eé]ctrica|a\\s+gas|port[aá]til))`).test(t);
+    const k = dice("parrilla") ? "parrilla" : dice("muro|pared|medianera|tapial") && !/durlock|yeso|steel/.test(t) ? "muro" : null;
+    return k && !(e.obras || []).some((o) => o.calculo === k) && !e.elementos.some((x) => x.cantidad.calculo === k) ? k : null;
+  }
+  /** Por qué no se puede cerrar todavía, para volver a pedírselo a la IA. Vacío: se puede. */
+  function problemas(turnos, e, omitidos) {
+    const k = obraSinAnotar(turnos, e);
+    return [...(omitidos.length ? [`en "elementos" faltan: ${omitidos.join(", ")}`] : []),
+      ...(k ? [`el cliente quiere hacer una obra (${nombreObra(k)}) y no está en "obras": agregala con los datos que ya dio (si no la va a construir, poné "intencion": "parte_de_un_trabajo")`] : []),
+      ...pendientes(e).map((x) => `pusiste "cerrado": true y queda ${x} (resolvelo con lo que ya dijo el cliente; si no lo dijo, preguntáselo y no cierres)`)];
+  }
+  /** Lo que se le pregunta al cliente cuando la IA insiste en cerrar con algo pendiente. */
+  function preguntaPendiente(e) {
+    const de = (estado) => e.elementos.filter((x) => x.estado === estado), prop = de("propuesto").map((x) => x.nombre.toLowerCase());
+    const faltan = de("confirmado").flatMap((x) => (x.cantidad.modo === "a_definir" ? [`cuánto necesitás de ${x.nombre.toLowerCase()}`] : (x.cantidad.faltan || []).map((f) => `${f} (${x.nombre.toLowerCase()})`)));
+    const partes = [];
+    if (prop.length) partes.push(`¿Sumo a la lista ${prop.join(", ")}, o ya lo tenés?`);
+    if (faltan.length || e.dudas.length) partes.push(`Me falta saber: ${[...faltan, ...e.dudas].join("; ")}.`);
+    return `Antes de cerrar la lista: ${partes.join(" ") || "contame qué materiales necesitás."}`;
+  }
   /** Agregado al prompt para volver a pedir la lista cuando la IA no la mandó, o la cerró incompleta. */
-  function pedirLista(raw, faltan) {
+  function pedirLista(raw, motivos) {
     return `
 
-CORRECCIÓN: tu respuesta anterior a esta misma conversación no sirve porque ${faltan.length ? `en "elementos" faltan: ${faltan.join(", ")}` : `no trae la lista en "elementos"`}.
+CORRECCIÓN: tu respuesta anterior a esta misma conversación no sirve porque ${motivos.length ? motivos.join("; ") : `no trae la lista en "elementos"`}.
 Tu respuesta anterior: ${JSON.stringify(raw)}
 Respondé de nuevo el objeto JSON completo, con TODOS los elementos y su estado según lo que dijo el cliente. Si uno ya no va o está repetido, dejalo como "descartado" con el motivo.`;
   }
@@ -3224,7 +3372,7 @@ Respondé de nuevo el objeto JSON completo, con TODOS los elementos y su estado 
   function pendientes(e) {
     const p = [];
     const conf = e.elementos.filter((x) => x.estado === "confirmado");
-    if (!conf.length) p.push("ningún elemento confirmado");
+    if (!conf.length && !obrasIncompletas(e).length) p.push("ningún elemento confirmado");
     const prop = e.elementos.filter((x) => x.estado === "propuesto");
     if (prop.length) p.push(prop.length === 1 ? `1 elemento propuesto sin respuesta` : `${prop.length} elementos propuestos sin respuesta`);
     for (const x of conf) {
@@ -3238,6 +3386,7 @@ Respondé de nuevo el objeto JSON completo, con TODOS los elementos y su estado 
     return {
       intencion: e.intencion, trabajo: e.trabajo,
       necesidades: e.elementos.filter((x) => x.estado === "confirmado").map(({ nombre, clase, motivo, nota, cantidad }) => ({ nombre, clase, motivo, nota: nota || undefined, cantidad })),
+      obrasIncompletas: obrasIncompletas(e),
       descartados: e.elementos.filter((x) => x.estado === "descartado").map(({ nombre, motivo }) => ({ nombre, motivo })),
       datos: e.datos, avisos: e.avisos, cerrada: e.cerrado && pendientes(e).length === 0
     };
@@ -3265,8 +3414,9 @@ REGLAS
 8. Si el cliente hace una consulta técnica, respondela en una o dos frases y después preguntá si quiere sumar a la lista lo que mencionaste (como "propuesto").
 9. Avisos: los de seguridad de gas, electricidad y estructura los agrega el sistema según los elementos; NO los repitas en "avisos" ni los pongas en cada mensaje. Agregá un aviso solo si surge un riesgo concreto de la conversación (olor a gas, chispas o cables quemados, humedad en el tablero, una pared con fisuras grandes, trabajo en altura). En gas podés armar la lista de piezas, pero decí una sola vez, en el mensaje, que la conexión la hace un gasista matriculado.
 10. "dudas": lo que todavía no sabés y cambia la lista. Vacío cuando no queda nada.
-11. Cuando no queden dudas ni elementos propuestos sin respuesta, y cada elemento confirmado tenga cantidad fija o sus datos para calcular, mostrá en "mensaje" un resumen corto de la lista y preguntá si está bien. Poné "cerrado": true SOLO cuando el cliente ya confirmó ese resumen.
+11. Cuando no queden dudas ni elementos propuestos sin respuesta, y cada elemento confirmado tenga cantidad fija o sus datos para calcular, mostrá en "mensaje" un resumen corto de la lista y preguntá si está bien. En el resumen nombrá SOLO lo que está en "elementos" (o es de una obra anotada en "obras"): lo que no está ahí no se compra. Poné "cerrado": true SOLO cuando el cliente ya confirmó ese resumen; en ese mensaje decile que ahora puede revisar la lista, sin prometer contacto ni dar el pedido por hecho.
 12. Devolvé SIEMPRE en "elementos" la lista completa: todos los del estado anterior (también los descartados), actualizados y cada uno con su mismo "id", aunque no hayan cambiado. No los borres: el que ya no va queda "descartado". Los nuevos van sin "id".
+13. Cada elemento es UN solo producto que se pueda comprar. Nunca agrupes: ni "materiales de construcción" ni "kit de herramientas"; poné balde, cuchara y nivel por separado.
 
 REPARACIONES (la mayoría de los clientes hacen arreglos ocasionales, no son profesionales)
 - Un arreglo suele ser piezas por unidad: cantidad "fija". No calcules ni pidas medidas de ambientes.
@@ -3276,6 +3426,8 @@ REPARACIONES (la mayoría de los clientes hacen arreglos ocasionales, no son pro
 - Gas: solo piezas (llave de paso, flexible aprobado, sellador, regulador); nada de cañerías.
 
 TRABAJOS DE ESTRUCTURA
+- Si el cliente quiere HACER una parrilla, un muro, una base o platea de hormigón, o vigas y columnas, anotá la obra en "obras" con su cuenta ("parrilla", "muro", "hormigon" o "encadenado") y los datos que vayas sabiendo. El sistema agrega solo a "elementos" todos los materiales de esa obra (ladrillos, cemento, cal, arena…): no los agregues vos. Los vas a ver en el estado anterior; si el cliente ya tiene alguno, ponelo "descartado".
+- Si solo quiere comprar una parte (la arena, la parrilla de hierro), no anotes la obra: va como elemento. Si desiste de la obra, mandala con "descartada": true.
 - Pared o muro: preguntá largo, alto y tipo de ladrillo; si ya tiene cimiento o base; y si quiere columnas y viga de encadenado (cuenta "encadenado", con los metros totales de vigas y columnas). No supongas revoque ni pintura.
 - Parrilla: preguntá el frente en metros y si lleva mesada de hormigón. La parrilla de hierro y el brasero se proponen como piezas "fija".
 - Bases, plateas o mesadas de hormigón: largo, ancho y espesor (cuenta "hormigon").
@@ -3320,6 +3472,7 @@ Respondé SOLO un objeto JSON, sin texto alrededor, con esta forma:
                o { "modo": "calcular", "calculo": "pintura" | "superficie" | "metros" | "volumen" | "muro" | "parrilla" | "hormigon" | "encadenado" | "cableado", "material": "id de la lista o null", "datos": { "largo_m": 3, "ancho_m": 4, "alto_m": 2.6, "partes": ["paredes"], "puertas": 1, "ventanas": 1, "manos": 2 }, "faltan": ["dato que falta"] }
                o { "modo": "a_definir" } }
   ],
+  "obras": [ { "calculo": "parrilla", "datos": { "frente_m": 1.5, "mesada": false } } ],
   "datos": { "lo que sabés del lugar y del trabajo": "..." },
   "dudas": [],
   "avisos": [],
@@ -3415,7 +3568,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
   for (const E of [EJEMPLO, EJEMPLO2]) E[E.length - 1][2] = Object.assign({}, E[E.length - 3][2], { opciones: [], cerrado: true });
   const EJEMPLOS = { techo: EJEMPLO, cuarto: EJEMPLO2 };
 
-  O.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, pedirLista, pendientes, salida, prompt, notaFaltan, promptEstimar, leerEstimacion };
+  O.conversacionV2 = { SALUDO, INICIOS, EJEMPLOS, vacio, limpiar, limpiarCantidad, unir, armar, completarObras, separarKits, obrasDe, problemas, preguntaPendiente, SIN_CONFIRMAR, pedirLista, pendientes, salida, prompt, notaFaltan, promptEstimar, leerEstimacion };
 })(globalThis.Obrix = globalThis.Obrix || {});
 
 /* ── necesidades/flujo.js ── */
@@ -3490,24 +3643,33 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       const raw = await pedirIA(1, "Chat", prompt, yo);
       let u = C().unir(raw, s.estado);
       const nombres = (x) => x.respuesta.elementos.filter((e) => x.omitidos.includes(e.id)).map((e) => e.nombre);
-      // Sin la lista, o cerrándola incompleta, no se sigue a ciegas: se pide una vez más
-      if (u.sinLista || (u.respuesta.cerrado === true && u.omitidos.length)) {
-        const faltan = nombres(u);
-        registrar(1, "control", "La IA no mandó la lista completa: se vuelve a pedir", { faltan }, { resumen: faltan.length ? `faltan: ${faltan.join(", ")}` : "sin lista" });
+      const cierra = (x) => x.respuesta.cerrado === true;
+      const revisar = (x) => (cierra(x) ? C().problemas(s.turnos, C().armar(x.respuesta, s.turnos), nombres(x)) : []);
+      // Sin la lista, o cerrándola con algo pendiente, no se sigue a ciegas: se pide una vez más
+      let motivos = revisar(u);
+      if (u.sinLista || motivos.length) {
+        registrar(1, "control", "La IA no mandó la lista completa: se vuelve a pedir", { motivos }, { resumen: motivos.join(" · ") || "sin lista" });
         try {
-          const u2 = C().unir(await pedirIA(1, "Chat · lista completa", prompt + C().pedirLista(raw, faltan), yo), s.estado);
-          if (!u2.sinLista && (u.sinLista || u2.omitidos.length <= u.omitidos.length)) u = u2;
+          const u2 = C().unir(await pedirIA(1, "Chat · lista completa", prompt + C().pedirLista(raw, u.sinLista ? [] : motivos), yo), s.estado), m2 = revisar(u2);
+          if (!u2.sinLista && (u.sinLista || m2.length <= motivos.length)) { u = u2; motivos = m2; }
         } catch (err) {
           if (yo !== s.vuelta || (err && err.name === "AbortError")) throw err;   // si solo falló el segundo pedido, vale el primero
         }
-        if (u.sinLista && u.respuesta.cerrado === true) throw { code: "ia_invalida", message: "No pude terminar de armar tu lista. Escribime de nuevo tu último mensaje: lo que ya hablamos no se perdió." };
+        if (u.sinLista && cierra(u)) throw { code: "ia_invalida", message: "No pude terminar de armar tu lista. Escribime de nuevo tu último mensaje: lo que ya hablamos no se perdió." };
       }
       if (u.omitidos.length) {
-        // Al cerrar, una propuesta que nadie respondió no se compra ni traba la lista
-        if (u.respuesta.cerrado === true) for (const e of u.respuesta.elementos) if (u.omitidos.includes(e.id) && e.estado === "propuesto") Object.assign(e, { estado: "descartado", motivo: "quedó sin confirmar" });
+        // Al cerrar, una propuesta que nadie respondió no se compra ni traba la lista; lo que es de la obra, sí va
+        if (cierra(u)) {
+          const obras = C().obrasDe(C().limpiar(u.respuesta)).map((x) => x.calculo);
+          for (const e of u.respuesta.elementos) if (u.omitidos.includes(e.id) && e.estado === "propuesto")
+            Object.assign(e, obras.includes(e.cantidad && e.cantidad.calculo) ? { estado: "confirmado" } : { estado: "descartado", motivo: C().SIN_CONFIRMAR });
+        }
         registrar(1, "control", "La IA omitió elementos: se conservan", { conservados: nombres(u) }, { resumen: `${u.omitidos.length} de ${previos.length}: ${nombres(u).join(", ")}` });
       }
-      const limpio = C().limpiar(u.respuesta);
+      const limpio = C().armar(u.respuesta, s.turnos);
+      const agregados = limpio.elementos.filter((e) => !u.respuesta.elementos.some((x) => x.id === e.id)).map((e) => e.nombre);
+      if (agregados.length) registrar(1, "control", "El código completó la lista", { agregados }, { resumen: agregados.join(", ") });
+      if (limpio.cerrado && C().pendientes(limpio).length) { limpio.cerrado = false; limpio.opciones = []; limpio.mensaje = C().preguntaPendiente(limpio); }
       s.estado = limpio;
       s.turnos.push(["ia", limpio.mensaje || "(sin respuesta)"]);
       const sal = C().salida(limpio), pend = C().pendientes(limpio);
@@ -3519,6 +3681,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
     function etapa2(registrarla) {
       const entrada = C().salida(s.estado);
       const r = CV().calcularTodo(entrada);
+      for (const o of entrada.obrasIncompletas) { r.items.push({ ...o, clase: "material", nota: "", estado: "falta_dato", tipoId: null }); r.faltan.push(o); }
       r.items = r.items.map((x) => (x.estado === "sin_cuenta" && s.estimados[x.nombre] ? { ...x, ...s.estimados[x.nombre], estado: "estimada" } : x));
       s.e2 = r;
       if (registrarla) {
@@ -3678,16 +3841,31 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
       avisar();
       return yo;
     }
+    /** Lo que quedó en la charla pero no se puede buscar, con el motivo: nada desaparece sin avisar. */
+    function afuera() {
+      const motivo = { falta_dato: (x) => `falta saber ${x.faltan.join(", ")}`, sin_cuenta: () => "no pudimos calcular cuánto hace falta", no_hace_falta: () => "no hace falta en este trabajo" };
+      return (s.e2 || etapa2(false)).items.filter((x) => motivo[x.estado]).map((x) => ({ nombre: x.nombre, motivo: motivo[x.estado](x) }))
+        .concat(C().salida(s.estado).descartados.filter((x) => x.motivo === C().SIN_CONFIRMAR));
+    }
+    /** La lista real (la que se va a buscar), para que el cliente la revise antes de la recomendación. */
+    function previa() {
+      const items = (s.e2 || etapa2(false)).items.filter((x) => ["fija", "calculada", "estimada"].includes(x.estado) && Number(x.cantidad) > 0);
+      return { items: items.map((x) => ({ nombre: x.nombre, cantidad: x.cantidad, unidad: x.unidad, estimada: x.estado === "estimada" })), afuera: afuera() };
+    }
     /** La lista que se muestra: la recomendación o la alternativa elegida. */
     function vista() {
       const e = s.e4;
       if (!e.resp || !s.e3) return null;
       const ix = EV().indice(s.e3), base = EV().aplicar(e.resp.eleccion, ix);
       const alt = e.usada != null ? e.resp.alternativas[e.usada] : null;
+      const elegidas = new Set(e.resp.eleccion.concat(alt ? alt.cambios : []).map((x) => x.necesidad));
       return {
         mensaje: e.mensajeFinal, lista: alt ? EV().aplicar(e.resp.eleccion, ix, alt.cambios) : base, usada: e.usada, altTitulo: alt ? alt.titulo : "",
         alternativas: e.resp.alternativas.map((a, i) => ({ i, titulo: a.titulo, texto: EV().completar(a.texto, base, EV().aplicar(e.resp.eleccion, ix, a.cambios)) })),
-        sinElegir: e.resp.sinElegir.map((x) => ({ ...x, nombre: (ix.necesidades.find((nn) => nn.id === x.necesidad) || {}).nombre || x.necesidad }))
+        // Lo decide el código: todo lo que no tiene opción elegida, aunque la IA no lo haya nombrado
+        sinElegir: ix.necesidades.filter((nn) => !elegidas.has(nn.id)).map((nn) => ({
+          necesidad: nn.id, nombre: nn.nombre, motivo: nn.motivoSinOpciones || (e.resp.sinElegir.find((x) => x.necesidad === nn.id) || {}).motivo || "no se eligió ninguna opción"
+        })).concat(afuera())
       };
     }
 
@@ -3720,7 +3898,7 @@ Respondé SOLO JSON: {"items":[{"nombre":"igual que arriba","cantidad":número,"
 
     reiniciar(false);
     return {
-      sesion: s, enviar, confirmar, reintentar, usarAlternativa, cargarEjemplo, vista, exportar, restaurar,
+      sesion: s, enviar, confirmar, reintentar, usarAlternativa, cargarEjemplo, vista, previa, exportar, restaurar,
       nueva() { s.vuelta = {}; reiniciar(false); avisar(); }   // lo que la IA esté respondiendo ya no cuenta
     };
   }
