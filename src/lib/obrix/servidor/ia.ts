@@ -75,11 +75,13 @@ function textoDeGoogle(cuerpo: unknown): string {
 }
 
 type TipoProveedor = "anthropic" | "google" | "openrouter";
+type Proveedor = { tipo: TipoProveedor; clave: string };
 
 /**
- * Proveedor activo: OBRIX_IA_PROVIDER ("anthropic" | "google" | "openrouter"), o el primero que tenga clave, en ese orden.
+ * Proveedores con clave, en orden de uso: el primero es el principal y los demás, el respaldo si falla.
+ * Con OBRIX_IA_PROVIDER ("anthropic" | "google" | "openrouter") se usa solo ese, sin respaldo.
  */
-function proveedor(): { tipo: TipoProveedor; clave: string } | null {
+function proveedores(): Proveedor[] {
   const claves: Record<TipoProveedor, string | undefined> = {
     anthropic: process.env.ANTHROPIC_API_KEY?.trim(),
     google: process.env.GOOGLE_API_KEY?.trim(),
@@ -88,11 +90,10 @@ function proveedor(): { tipo: TipoProveedor; clave: string } | null {
   const orden: TipoProveedor[] = ["anthropic", "google", "openrouter"];
   const pedido = process.env.OBRIX_IA_PROVIDER?.trim().toLowerCase();
   const forzado = orden.find((tipo) => tipo === pedido);
-  for (const tipo of forzado ? [forzado] : orden) {
+  return (forzado ? [forzado] : orden).flatMap((tipo) => {
     const clave = claves[tipo];
-    if (clave) return { tipo, clave };
-  }
-  return null;
+    return clave ? [{ tipo, clave }] : [];
+  });
 }
 
 /** Llama a Claude con el SDK oficial (que ya reintenta los 429 y las caídas) y devuelve el texto de la respuesta. */
@@ -149,23 +150,49 @@ async function textoDeClaude(
     .join("");
 }
 
-/** Le manda el prompt al modelo y devuelve el objeto JSON que contesta. */
+/**
+ * Le manda el prompt a la IA y devuelve el objeto JSON que contesta. Si el proveedor falla (sin crédito, clave
+ * inválida, caído o con muchos pedidos), prueba con el siguiente mientras quede tiempo.
+ */
 export async function pedirJson(
   prompt: string,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const prov = proveedor();
-  if (!prov)
+  const disponibles = proveedores();
+  if (!disponibles.length)
     throw new ErrorIA(
       "La IA de la Consola no está configurada.",
       503,
       "sin_ia",
     );
-  const { clave } = prov;
   const espera = Number(process.env.OBRIX_IA_TIMEOUT_MS);
   const limiteMs = Number.isFinite(espera) && espera > 0 ? espera : 90_000;
   const tiempo = AbortSignal.timeout(limiteMs);
 
+  for (const [i, prov] of disponibles.entries()) {
+    try {
+      return await pedirA(prov, prompt, signal, tiempo);
+    } catch (e) {
+      const siguiente = disponibles[i + 1];
+      const caido =
+        e instanceof ErrorIA &&
+        (e.code === "ia_caida" || e.code === "rate_limited");
+      if (!siguiente || !caido || tiempo.aborted || signal?.aborted) throw e;
+      console.warn(
+        `[obrix-ia] ${prov.tipo} no respondió (${e.code}): se usa ${siguiente.tipo}`,
+      );
+    }
+  }
+}
+
+/** Un pedido a un proveedor puntual. */
+async function pedirA(
+  prov: Proveedor,
+  prompt: string,
+  signal: AbortSignal | undefined,
+  tiempo: AbortSignal,
+): Promise<unknown> {
+  const { clave } = prov;
   if (prov.tipo === "anthropic")
     return extraerJson(await textoDeClaude(prompt, clave, signal, tiempo));
 

@@ -83,4 +83,37 @@ describe("pedirJson con Claude", () => {
     simular({ type: "error", error: { type: "authentication_error", message: "x" } }, 401);
     await expect(pedirJson("x")).rejects.toMatchObject({ code: "ia_caida", status: 502 });
   });
+
+  const sinCredito = { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } };
+  /** Claude contesta sin crédito; Google, con `google`. */
+  const claudeSinCredito = (google: Response) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const f = vi.fn(async (input: unknown) =>
+      String(input).includes("anthropic") ? new Response(JSON.stringify(sinCredito), { status: 400, headers: { "content-type": "application/json" } }) : google);
+    vi.stubGlobal("fetch", f);
+    return f;
+  };
+
+  it("sin crédito sigue con Google", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("GOOGLE_API_KEY", "g");
+    const f = claudeSinCredito(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] })));
+    await expect(pedirJson("x")).resolves.toEqual({ ok: true });
+    expect(f.mock.calls.map(([u]) => new URL(String(u)).host)).toEqual(["api.anthropic.com", "generativelanguage.googleapis.com"]);
+  });
+  it("si el respaldo también falla, devuelve el error", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("GOOGLE_API_KEY", "g");
+    claudeSinCredito(new Response("{}", { status: 500 }));
+    await expect(pedirJson("x")).rejects.toMatchObject({ code: "ia_caida", status: 502 });
+  });
+  it("con OBRIX_IA_PROVIDER=anthropic no hay respaldo", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("GOOGLE_API_KEY", "g");
+    vi.stubEnv("OBRIX_IA_PROVIDER", "anthropic");
+    const f = claudeSinCredito(new Response("{}"));
+    await expect(pedirJson("x")).rejects.toMatchObject({ code: "ia_caida" });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
 });
